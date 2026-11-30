@@ -220,8 +220,12 @@ let
     done < <(exec 9>&-; "$XEV" -root -event randr | grep --line-buffered RRScreenChangeNotify)
   '';
 
-  vncPasswordLine = lib.optionalString enableVnc ''exec ${pkgs.bash}/bin/bash -c "mkdir -p $HOME/tigervnc; ${pkgs.tigervnc}/bin/vncpasswd -f <<< \"${vncPassword}\" > $HOME/tigervnc/passwd"'';
-  vncServerLine = lib.optionalString enableVnc ''exec ${pkgs.tigervnc}/bin/x0vncserver -display :0 -PasswordFile=$HOME/tigervnc/passwd -AcceptSetDesktopSize=1'';
+  # One exec for both steps: the server must not start before the password file
+  # exists, and it must come back on its own if it dies. x0vncserver exits on
+  # `X Error of failed request: BadMatch (MIT-SHM, X_ShmGetImage)` against the
+  # rotated vc4 framebuffer, which used to leave the device without VNC until
+  # the session restarted; `-UseSHM=0` avoids that request path entirely.
+  vncServerLine = lib.optionalString enableVnc ''exec ${pkgs.bash}/bin/bash -c "mkdir -p $HOME/tigervnc; ${pkgs.tigervnc}/bin/vncpasswd -f <<< \"${vncPassword}\" > $HOME/tigervnc/passwd; while true; do ${pkgs.tigervnc}/bin/x0vncserver -display :0 -UseSHM=0 -PasswordFile=$HOME/tigervnc/passwd -AcceptSetDesktopSize=1; sleep 2; done"'';
   audioSinkLine = lib.optionalString (audioSinkFuzzy != "") ''exec "${pkgs.pulseaudio}/bin/pactl set-default-sink ''$(${pkgs.pulseaudio}/bin/pactl list short sinks | grep -m1 -i '${audioSinkFuzzy}' | cut -f1)"'';
 in
 {
@@ -269,7 +273,6 @@ in
         exec "${pkgs.unclutter}/bin/unclutter"
         exec ${pkgs.bash}/bin/bash -c "                ${pkgs.killall}/bin/killall chromium;                 rm -rf ~/.config/chromium/Singleton*;                 mkdir -p ~/.config/chromium/Default;                 [ -s ~/.config/chromium/Default/Preferences ] || echo \\"{}\\" > ~/.config/chromium/Default/Preferences;                 ${pkgs.jq}/bin/jq '.translate_blocked_languages = ((.translate_blocked_languages // []) + [\\"de\\"] | unique)' ~/.config/chromium/Default/Preferences > tmp.json &&                 mv tmp.json ~/.config/chromium/Default/Preferences;                 ${pkgs.ungoogled-chromium}/bin/chromium --app='data:text/html,<html><body><h1>Loading...</h1></body></html>' &                 sleep 30;                 ${pkgs.killall}/bin/killall chromium;                 sleep 3;                 while ! ${pkgs.curl}/bin/curl --fail --silent --max-time 10 --head '${url}'; do                 sleep 3;                 done;                 sleep 1;                 ${pkgs.ungoogled-chromium}/bin/chromium --app='${url}'                 ${if (pkgs.stdenv.system == "aarch64-linux") then "--disable-gpu" else ""}                 --disable-features=Translate --hide-scrollbars;"
 
-        ${vncPasswordLine}
         ${vncServerLine}
         exec "${pkgs.pamixer}/bin/pamixer --set-volume ${builtins.toString volume}"
         ${audioSinkLine}
