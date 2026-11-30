@@ -121,8 +121,17 @@ def find_agent_metadata() -> dict[str, Any] | None:
         logger.warning("Agent metadata not found")
         return None
     logger.debug("Found agent metadata at %s", metadata_path)
-    with open(metadata_path, "r", encoding="utf-8") as f:
-        val = json.load(f)
+    try:
+        with open(metadata_path, "r", encoding="utf-8") as f:
+            val = json.load(f)
+    except json.JSONDecodeError as e:
+        # A truncated or empty file (bad block on the boot partition, or a
+        # write that did not survive a reboot) would otherwise crash the
+        # agent on every boot and keep the device unreachable forever. Fall
+        # back to empty metadata so the agent starts; the controller can
+        # then reach it and re-deploy.
+        logger.error("Agent metadata is unreadable at %s: %s", metadata_path, e)
+        val = {}
     if not isinstance(val, dict):
         logger.error("Agent metadata is not a dict")
         val = {}
