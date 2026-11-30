@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
 	import { taskClock, taskStatus } from '#lib/taskstatus.js';
-	import { effectiveProgressPercent } from '#lib/taskprogress.js';
+	import { monotonicProgressPercent } from '#lib/taskprogress.js';
 	import PendingIcon from 'lucide-svelte/icons/clock';
 	import RunningIcon from 'lucide-svelte/icons/loader-circle';
 	import ListIcon from 'lucide-svelte/icons/list';
@@ -30,7 +30,7 @@
 
 	const progress = $derived(
 		latestTask && (latestTask.state === 'running' || latestTask.progress?.state === 'running')
-			? effectiveProgressPercent(latestTask.progress, $taskClock)
+			? monotonicProgressPercent(latestTask.id, latestTask.progress, $taskClock)
 			: null
 	);
 	const stepLabel = $derived(

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
 	import { taskClock, type TaskShort } from '#lib/taskstatus.js';
-	import { effectiveProgressPercent } from '#lib/taskprogress.js';
+	import { monotonicProgressPercent } from '#lib/taskprogress.js';
 	import PendingIcon from 'lucide-svelte/icons/clock';
 	import RunningIcon from 'lucide-svelte/icons/play';
 	import CompletedIcon from 'lucide-svelte/icons/check';
@@ -28,7 +28,7 @@
 						: 'offline'
 	);
 
-	let progress = $derived(effectiveProgressPercent(task.progress, $taskClock));
+	let progress = $derived(monotonicProgressPercent(task.id, task.progress, $taskClock));
 	let stepLabel = $derived(
 		task.progress?.step_key ? $t(`taskbar.step-${task.progress.step_key}`) : ''
 	);

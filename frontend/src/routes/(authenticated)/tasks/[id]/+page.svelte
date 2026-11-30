@@ -16,7 +16,7 @@
 		type TaskProcess,
 		type TransferDirection
 	} from '#lib/taskstatus.js';
-	import { effectiveProgressPercent, effectiveStepPercent } from '#lib/taskprogress.js';
+	import { monotonicProgressPercent, monotonicStepPercent } from '#lib/taskprogress.js';
 	import PageHead from '#lib/components/layout/PageHead.svelte';
 	import { formatBytes } from '#lib/format.js';
 	import Section from '#lib/components/layout/Section.svelte';
@@ -104,7 +104,9 @@
 	);
 
 	let transfers = $derived(aggregateTransfers(task?.processes));
-	let overallProgress = $derived(effectiveProgressPercent(task?.progress, $taskClock));
+	let overallProgress = $derived(
+		task ? monotonicProgressPercent(task.id, task.progress, $taskClock) : null
+	);
 	let progressStepLabel = $derived(
 		task?.progress?.step_key ? $t(`taskbar.step-${task.progress.step_key}`) : ''
 	);
@@ -215,7 +217,7 @@
 				</div>
 				<div class="progress-steps">
 					{#each task.progress.steps as step, i (i)}
-						{@const stepPercent = effectiveStepPercent(step, $taskClock)}
+						{@const stepPercent = monotonicStepPercent(task.id, step, i, $taskClock)}
 						<div
 							class="progress-step"
 							class:active={step.state === 'running'}
