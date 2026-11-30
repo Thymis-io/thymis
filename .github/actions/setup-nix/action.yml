@@ -13,7 +13,7 @@ runs:
   using: "composite"
   steps:
     - name: Install Nix
-      uses: cachix/install-nix-action@v31
+      uses: cachix/install-nix-action@v32
       with:
         github_access_token: ${{ inputs.github_token }}
         install_url: https://releases.nixos.org/nix/nix-2.26.1/install
