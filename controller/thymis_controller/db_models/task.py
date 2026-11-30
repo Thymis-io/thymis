@@ -2,7 +2,6 @@ from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import (
     JSON,
-    UUID,
     BigInteger,
     Column,
     DateTime,
@@ -13,7 +12,7 @@ from sqlalchemy import (
     Text,
     Uuid,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, relationship
 from thymis_controller.database.base import Base
 
 if TYPE_CHECKING:
@@ -25,6 +24,12 @@ class TaskProcess(Base):
 
     task_id = Column(Uuid(as_uuid=True), ForeignKey("tasks.id"), primary_key=True)
     process_index = Column(Integer, primary_key=True)
+
+    # When the process was started and when the controller saw it finish. Used
+    # to give the progress estimator a real time base for steps that do not
+    # report counters of their own (agent switch, image assembly, ...).
+    started_at = Column(DateTime, nullable=True)
+    ended_at = Column(DateTime, nullable=True)
 
     # Unified Process Fields
     process_program = Column(String(255), nullable=True)

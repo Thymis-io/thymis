@@ -10,11 +10,13 @@
 		cancelTask,
 		retryTask,
 		aggregateTransfers,
+		taskClock,
 		type Task,
 		type TaskShort,
 		type TaskProcess,
 		type TransferDirection
 	} from '#lib/taskstatus.js';
+	import { effectiveProgressPercent, effectiveStepPercent } from '#lib/taskprogress.js';
 	import PageHead from '#lib/components/layout/PageHead.svelte';
 	import { formatBytes } from '#lib/format.js';
 	import Section from '#lib/components/layout/Section.svelte';
@@ -102,6 +104,10 @@
 	);
 
 	let transfers = $derived(aggregateTransfers(task?.processes));
+	let overallProgress = $derived(effectiveProgressPercent(task?.progress, $taskClock));
+	let progressStepLabel = $derived(
+		task?.progress?.step_key ? $t(`taskbar.step-${task.progress.step_key}`) : ''
+	);
 
 	$effect(() => {
 		subscribeTask(data.task_id);
@@ -185,6 +191,47 @@
 
 {#if task}
 	<div class="flex flex-col gap-4">
+		{#if task.progress && task.progress.steps.length > 0}
+			<Section title={$t('task-details.progress')}>
+				<div class="progress-head">
+					<span class="progress-percent">{Math.round(overallProgress ?? 0)}%</span>
+					<span class="progress-step-name">{progressStepLabel}</span>
+					{#if task.progress.eta_seconds != null && task.progress.state === 'running'}
+						<span class="progress-eta"
+							>{$t('task-details.progress-eta', {
+								values: { time: Math.max(1, Math.round(task.progress.eta_seconds / 60)) }
+							})}</span
+						>
+					{/if}
+				</div>
+				<div
+					class="progress-track"
+					role="progressbar"
+					aria-valuemin="0"
+					aria-valuemax="100"
+					aria-valuenow={Math.round(overallProgress ?? 0)}
+				>
+					<span style="width: {overallProgress ?? 0}%"></span>
+				</div>
+				<div class="progress-steps">
+					{#each task.progress.steps as step, i (i)}
+						{@const stepPercent = effectiveStepPercent(step, $taskClock)}
+						<div
+							class="progress-step"
+							class:active={step.state === 'running'}
+							class:done={step.state === 'completed'}
+						>
+							<span class="step-name">{$t(`taskbar.step-${step.key}`)}</span>
+							<div class="step-track" aria-hidden="true">
+								<span style="width: {stepPercent}%"></span>
+							</div>
+							<span class="step-percent">{Math.round(stepPercent)}%</span>
+						</div>
+					{/each}
+				</div>
+			</Section>
+		{/if}
+
 		<!-- Overview: full-width metadata bar -->
 		<Section title={$t('task-details.overview')}>
 			<div class="meta">
@@ -371,6 +418,84 @@
 {/if}
 
 <style lang="postcss">
+	.progress-head {
+		display: flex;
+		align-items: baseline;
+		gap: 0.75rem;
+		margin-bottom: 0.5rem;
+	}
+	.progress-percent {
+		font-size: 1.35rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+	.progress-step-name {
+		font-size: 0.85rem;
+		color: var(--ds-text-mute);
+	}
+	.progress-eta {
+		margin-left: auto;
+		font-size: 0.8rem;
+		color: var(--ds-text-mute);
+	}
+	.progress-track {
+		width: 100%;
+		height: 8px;
+		border-radius: 999px;
+		background: var(--ds-surface-2);
+		overflow: hidden;
+	}
+	.progress-track span {
+		display: block;
+		height: 100%;
+		border-radius: 999px;
+		background: var(--ds-accent);
+		transition: width 0.3s ease;
+	}
+	.progress-steps {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		margin-top: 0.8rem;
+	}
+	.progress-step {
+		display: grid;
+		grid-template-columns: minmax(7rem, 12rem) 1fr 3rem;
+		align-items: center;
+		gap: 0.65rem;
+		font-size: 0.8rem;
+		color: var(--ds-text-mute);
+	}
+	.progress-step.active .step-name {
+		color: var(--ds-text);
+		font-weight: 600;
+	}
+	.progress-step.done .step-name {
+		color: var(--ds-success);
+	}
+	.step-track {
+		height: 5px;
+		border-radius: 999px;
+		background: var(--ds-surface-2);
+		overflow: hidden;
+	}
+	.step-track span {
+		display: block;
+		height: 100%;
+		border-radius: 999px;
+		background: var(--ds-border);
+		transition: width 0.3s ease;
+	}
+	.progress-step.active .step-track span {
+		background: var(--ds-accent);
+	}
+	.progress-step.done .step-track span {
+		background: var(--ds-success);
+	}
+	.step-percent {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
 	.log-label {
 		font-size: 12px;
 		font-weight: 600;

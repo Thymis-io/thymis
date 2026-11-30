@@ -30,6 +30,20 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _close_open_processes(task, when=None):
+    """Mark every unfinished process of ``task`` as ended at ``when``.
+
+    Commands run sequentially, and the controller only learns that a command
+    is about to start when its ``CommandRunUpdate`` arrives. Closing the
+    previous processes at that point gives the progress estimator real step
+    boundaries without a second worker protocol message.
+    """
+    when = when or datetime.now(timezone.utc)
+    for process in task.processes:
+        if process.started_at is not None and process.ended_at is None:
+            process.ended_at = when
+
+
 class TaskWorkerPoolManager:
     def __init__(self, controller: "TaskController"):
         # forkserver: workers are forked from a clean helper process, so they don't
@@ -202,6 +216,7 @@ class TaskWorkerPoolManager:
                                     process = db_models.TaskProcess(
                                         task_id=task_id,
                                         process_index=message.update.process_index,
+                                        started_at=datetime.now(timezone.utc),
                                     )
                                     task.processes.append(process)
 
@@ -223,6 +238,7 @@ class TaskWorkerPoolManager:
                                     process = db_models.TaskProcess(
                                         task_id=task_id,
                                         process_index=message.update.process_index,
+                                        started_at=datetime.now(timezone.utc),
                                     )
                                     task.processes.append(process)
                                 process.nix_status = status.model_dump(
@@ -232,6 +248,7 @@ class TaskWorkerPoolManager:
                                         "running",
                                         "failed",
                                         "transfer",
+                                        "activities",
                                     )
                                 )
                                 process.nix_errors = status.model_dump(
@@ -248,6 +265,7 @@ class TaskWorkerPoolManager:
                                 if not task.children:
                                     task.state = "completed"
                                     task.end_time = datetime.now(timezone.utc)
+                                    _close_open_processes(task, task.end_time)
                                 db_session.commit()
                                 conn.close()
                                 break
@@ -269,19 +287,30 @@ class TaskWorkerPoolManager:
                                 task.state = "failed"
                                 task.add_exception(reason)
                                 task.end_time = datetime.now(timezone.utc)
+                                _close_open_processes(task, task.end_time)
                                 logger.error("Task %s failed: %s", task_id, reason)
                                 db_session.commit()
                                 conn.close()
                                 break
                             case models_task.CommandRunUpdate():
-                                process = db_models.TaskProcess(
-                                    task_id=task_id,
-                                    process_index=message.update.process_index,
-                                    process_program=message.update.args[0],
-                                    process_args=message.update.args[1:],
-                                    process_env=message.update.env,
+                                now = datetime.now(timezone.utc)
+                                # Commands run sequentially; the previous one
+                                # finished before this one was launched.
+                                _close_open_processes(task, now)
+                                process = task.get_process_by_index(
+                                    message.update.process_index
                                 )
-                                task.processes.append(process)
+                                if process is None:
+                                    process = db_models.TaskProcess(
+                                        task_id=task_id,
+                                        process_index=message.update.process_index,
+                                        process_program=message.update.args[0],
+                                        process_args=message.update.args[1:],
+                                        process_env=message.update.env,
+                                    )
+                                    task.processes.append(process)
+                                if process.started_at is None:
+                                    process.started_at = now
                                 db_session.commit()
                             case models_task.ImageBuiltUpdate():
                                 crud.agent_token.create(
@@ -322,6 +351,10 @@ class TaskWorkerPoolManager:
                             case (
                                 models_task.AgentShouldSwitchToNewConfigurationUpdate()
                             ):
+                                # The closure is copied and verified; this is the
+                                # virtual switch step. Closing open processes here
+                                # gives it a real start timestamp.
+                                _close_open_processes(task, datetime.now(timezone.utc))
                                 deployment_info = crud.deployment_info.get_by_id(
                                     db_session, message.update.deployment_info_id
                                 )
@@ -349,6 +382,7 @@ class TaskWorkerPoolManager:
                                     self.controller.network_relay.loop,
                                 )
                             case models_task.WorkerRequestsSecretsUpdate():
+                                _close_open_processes(task, datetime.now(timezone.utc))
                                 # message.update.secret_ids
                                 secrets = self.controller.project.get_processed_secrets(
                                     db_session,
@@ -443,6 +477,7 @@ class TaskWorkerPoolManager:
 
             if not task.end_time:
                 task.end_time = datetime.now(timezone.utc)
+            _close_open_processes(task, task.end_time)
 
             db_session.commit()
             self.on_task_update.notify(task)
@@ -527,6 +562,7 @@ class TaskWorkerPoolManager:
             elif task.state == "running" or task.state == "pending":
                 task.state = "failed"
                 task.end_time = datetime.now(timezone.utc)
+                _close_open_processes(task, task.end_time)
                 task.add_exception("Worker finished before signalling success")
                 db_session.commit()
                 self.on_task_update.notify(task)

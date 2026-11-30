@@ -36,11 +36,23 @@ export type NixProcessStatus = {
 	running: number;
 	failed: number;
 	transfer?: NixTransferSummary;
+	activities?: Record<string, NixActivityStatus>;
+};
+
+export type NixActivityStatus = {
+	type: number;
+	done: number;
+	expected: number;
+	running: number;
+	failed: number;
 };
 
 export type TaskProcess = {
 	task_id: string;
 	process_index: number;
+
+	started_at?: string;
+	ended_at?: string;
 
 	process_program?: string;
 	process_args?: string[];
@@ -68,6 +80,30 @@ export type TaskProcess = {
 	nix_info_logs?: string[];
 };
 
+export type TaskProgressMeasure = 'counters' | 'transfers' | 'estimated' | 'children' | 'none';
+
+export type TaskProgressStep = {
+	key: string;
+	weight: number;
+	fraction: number;
+	state: TaskState;
+	measure: TaskProgressMeasure;
+	started_at?: string;
+	estimate_seconds?: number;
+	extrapolate_to?: number;
+};
+
+export type TaskProgress = {
+	percent: number;
+	step_key?: string;
+	step_index: number;
+	step_count: number;
+	steps: TaskProgressStep[];
+	eta_seconds?: number | null;
+	state: TaskState;
+	started_at?: string;
+};
+
 export type Task = {
 	id: string;
 	submitted_time: string;
@@ -79,6 +115,7 @@ export type Task = {
 	task_submission_data: Record<string, unknown> | null;
 	task_submission_data_raw: Record<string, unknown> | null;
 	processes: TaskProcess[];
+	progress?: TaskProgress | null;
 
 	parent_task_id?: string;
 	children?: string[];
@@ -95,6 +132,7 @@ export type TaskShort = {
 	task_submission_data: Record<string, unknown>;
 
 	nix_status?: NixProcessStatus;
+	progress?: TaskProgress | null;
 };
 
 export type TasksShort = Record<string, TaskShort>;
@@ -141,10 +179,35 @@ type ShortTaskMessage = {
 type SubscripedTaskMessage = { type: 'subscribed_task'; task_id: string; task: Task };
 type SubscripedTaskOutputMessage = { type: 'subscribed_task_output'; task_id: string; task: Task };
 
+const mergeProgress = <T extends { state: TaskState; progress?: TaskProgress | null }>(
+	previous: T | undefined,
+	incoming: T
+): T => {
+	const prev = previous?.progress;
+	const next = incoming.progress;
+	if (
+		prev &&
+		next &&
+		(previous?.state === 'running' || prev.state === 'running') &&
+		next.state === 'running' &&
+		next.percent < prev.percent
+	) {
+		// Nix can discover more work after a counter-backed step started. Do not
+		// make the bar jump backwards; keep the previous estimate until the new
+		// one catches up.
+		return { ...incoming, progress: prev };
+	}
+	return incoming;
+};
+
 let socket: WebSocket | undefined;
 
 export const taskStatus = writable<Record<string, TaskShort>>({});
 export const subscribedTask = writable<Task | null>(null);
+
+// Ticks once a second so time-estimated progress steps keep advancing between
+// task updates without inventing motion for counter-backed steps.
+export const taskClock = writable(Date.now());
 
 export const getAllTasks = async (
 	limit: number,
@@ -235,13 +298,13 @@ const startSocket = () => {
 			taskStatus.update((ts) => {
 				const taskPage = new URL(window.location.href).searchParams.get('task-page') ?? '1';
 				if (data.task.id in ts || (data.type === 'new_short_task' && taskPage === '1')) {
-					ts[data.task.id] = data.task;
+					ts[data.task.id] = mergeProgress(ts[data.task.id], data.task);
 				}
 				return ts;
 			});
 			subscribedTask.update((task) => {
 				if (task && task.id === data.task_id) {
-					return { ...task, ...data.task };
+					return mergeProgress(task, { ...task, ...data.task });
 				}
 				return task;
 			});
@@ -250,10 +313,10 @@ const startSocket = () => {
 		} else if (data.type === 'subscribed_task_output') {
 			subscribedTask.update((task) => {
 				if (task && task.id === data.task_id) {
-					return {
+					return mergeProgress(task, {
 						...data.task,
 						processes: mergeProcesses(task.processes ?? [], data.task.processes ?? [])
-					};
+					});
 				}
 				return task;
 			});
@@ -277,4 +340,5 @@ export const subscribeTask = async (taskId: string) => {
 
 if (browser) {
 	startSocket();
+	setInterval(() => taskClock.set(Date.now()), 1000);
 }

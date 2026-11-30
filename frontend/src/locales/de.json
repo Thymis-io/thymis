@@ -579,6 +579,21 @@
 			"run_nixos_vm_task": "NixOS VM für {device} ausführen",
 			"auto_update": "Auto-Update"
 		},
+		"step-build": "Bauen",
+		"step-copy": "Auf Gerät kopieren",
+		"step-verify": "Kopierten Store prüfen",
+		"step-switch": "Konfiguration umschalten",
+		"step-deploy": "Ausrollen",
+		"step-reboot": "Neu starten",
+		"step-stash": "Repository vorbereiten",
+		"step-update": "Flake-Eingaben aktualisieren",
+		"step-git-add": "Flake-Lock vormerken",
+		"step-git-commit": "Flake-Lock committen",
+		"step-stash-pop": "Arbeitsbaum wiederherstellen",
+		"step-image-build": "Image bauen",
+		"step-image-secrets": "Secrets einbetten",
+		"step-image-assemble": "Image zusammensetzen",
+		"step-command": "Befehl ausführen",
 		"version": "Thymis Version: {version}",
 		"version-short": "v{version}",
 		"activity": {
@@ -600,6 +615,8 @@
 		"empty": "Noch keine Vorgänge."
 	},
 	"task-details": {
+		"progress": "Fortschritt",
+		"progress-eta": "Noch etwa {time} Min.",
 		"overview": "Übersicht",
 		"task-id": "Vorgangs-ID",
 		"submitted": "Erstellt",
