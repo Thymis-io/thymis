@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from sqlalchemy import select
@@ -96,6 +96,41 @@ def fail_running_tasks(db_session):
         task.add_exception("Task was running when controller was shut down")
     db_session.commit()
     return len(running_tasks)
+
+
+def fail_stale_running_tasks(
+    db_session: Session,
+    max_runtime: dict[str, timedelta],
+    default_max_runtime: timedelta,
+) -> list[db_models.Task]:
+    """Fail tasks that have been running far longer than any real run.
+
+    `fail_running_tasks` only runs at startup. While the controller keeps
+    running, a task whose command keeps producing output (so the worker's idle
+    timeout never fires) or that is blocked in a switch that never returns stays
+    "running" forever: its worker is alive, so `finish_task` never sees it, and
+    the row only disappears with the next restart (observed: rows still running
+    8 days later, holding their worker slots).
+    """
+    now = datetime.now(timezone.utc)
+    stale: list[db_models.Task] = []
+    for task in (
+        db_session.query(db_models.Task).filter(db_models.Task.state == "running").all()
+    ):
+        if task.start_time is None:
+            continue
+        started = task.start_time
+        if started.tzinfo is None:  # sqlite drops the timezone
+            started = started.replace(tzinfo=timezone.utc)
+        limit = max_runtime.get(task.task_type, default_max_runtime)
+        if now - started > limit:
+            task.state = "failed"
+            task.end_time = now
+            task.add_exception(f"Task exceeded its maximum runtime of {limit}")
+            db_session.add(task)
+            stale.append(task)
+    db_session.commit()
+    return stale
 
 
 def child_task_states(db_session, tasks: list[uuid.UUID]) -> set[str]:
