@@ -91,7 +91,7 @@ in
       automatic = true;
       dates = "03:15";
       randomizedDelaySec = "15min";
-      options = "--delete-older-than 14d";
+      options = "--delete-older-than 7d";
     };
     users.users.root.password = lib.mkIf (cfg.password != null) cfg.password;
     services.openssh = {
