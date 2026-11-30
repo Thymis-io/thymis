@@ -109,6 +109,30 @@ def get_device_nonce() -> str:
     return nonce
 
 
+def _parse_metadata(path: pathlib.Path) -> dict[str, Any] | None:
+    """`path` as a dict, or None if it is missing, unreadable or not an object."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            val = json.load(f)
+    except OSError as e:
+        logger.debug("Could not read agent metadata at %s: %s", path, e)
+        return None
+    except json.JSONDecodeError as e:
+        # A truncated or empty file: a bad block on the boot partition, or a
+        # write that did not survive a reboot. The boot partition is vfat, which
+        # has no journal, so a power cut can lose a write that already returned.
+        logger.error("Agent metadata is unreadable at %s: %s", path, e)
+        return None
+    if not isinstance(val, dict):
+        logger.error("Agent metadata is not a dict: %s", path)
+        return None
+    return cast(dict[str, Any], val)
+
+
+def metadata_backup_path(metadata_path: pathlib.Path) -> pathlib.Path:
+    return metadata_path.with_name(f"{metadata_path.name}.old")
+
+
 def find_agent_metadata() -> dict[str, Any] | None:
     """The deployed configuration's metadata, with every expected key present."""
     logger.debug("Looking for agent metadata in %s", AGENT_DATA_PATHS)
@@ -121,28 +145,43 @@ def find_agent_metadata() -> dict[str, Any] | None:
         logger.warning("Agent metadata not found")
         return None
     logger.debug("Found agent metadata at %s", metadata_path)
-    try:
-        with open(metadata_path, "r", encoding="utf-8") as f:
-            val = json.load(f)
-    except json.JSONDecodeError as e:
-        # A truncated or empty file (bad block on the boot partition, or a
-        # write that did not survive a reboot) would otherwise crash the
-        # agent on every boot and keep the device unreachable forever. Fall
-        # back to empty metadata so the agent starts; the controller can
-        # then reach it and re-deploy.
-        logger.error("Agent metadata is unreadable at %s: %s", metadata_path, e)
-        val = {}
-    if not isinstance(val, dict):
-        logger.error("Agent metadata is not a dict")
-        val = {}
-    metadata = cast(dict[str, Any], val)
+    val = _parse_metadata(metadata_path)
+    if val is None and not metadata_path.name.endswith(".old"):
+        # The primary file is unreadable: the backup the agent keeps next to it
+        # describes the previous deployment, which is better than nothing.
+        backup_path = metadata_backup_path(metadata_path)
+        if backup_path.exists():
+            logger.warning("Falling back to agent metadata backup %s", backup_path)
+            val = _parse_metadata(backup_path)
+    # Start with empty metadata rather than crashing: the agent has to reach the
+    # controller, which can then re-deploy.
+    metadata = cast(dict[str, Any], val if val is not None else {})
     for key in ["configuration_id", "configuration_commit", "datetime"]:
         metadata.setdefault(key, None)
     return metadata
 
 
 def update_agent_metadata(metadata: dict[str, Any]) -> None:
-    """Persist `metadata`, if the image shipped a metadata file to update."""
+    """Persist `metadata`, if the image shipped a metadata file to update.
+
+    Keep the previous contents as `<name>.old` so a write that the vfat boot
+    partition loses (see `_parse_metadata`) does not take the last good copy
+    with it.
+    """
     metadata_path = find_file(AGENT_DATA_PATHS, AGENT_METADATA_FILENAME)
-    if metadata_path:
-        atomic_write(metadata_path, json.dumps(metadata), mode=0o644)
+    if not metadata_path:
+        return
+    if metadata_path.exists():
+        try:
+            atomic_write(
+                metadata_backup_path(metadata_path),
+                metadata_path.read_text(encoding="utf-8"),
+                mode=0o644,
+            )
+        except OSError as e:
+            logger.warning("Could not write the agent metadata backup: %s", e)
+    atomic_write(metadata_path, json.dumps(metadata), mode=0o644)
+    # A write that did not reach the disk must not go unnoticed until the next
+    # boot, where the agent has no other way to report it.
+    if _parse_metadata(metadata_path) is None:
+        logger.error("Agent metadata unreadable right after writing %s", metadata_path)
