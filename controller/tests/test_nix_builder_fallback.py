@@ -9,6 +9,12 @@ def test_detects_unreachable_builder():
     )
 
 
+def test_detects_unreachable_builder_in_bytearray_sink():
+    # deploy_device_task passes run_command's stderr_sink: a bytearray, not bytes.
+    assert builder_unavailable(bytearray(b"error: cannot connect to 100.64.0.7"))
+    assert not builder_unavailable(bytearray(b"error: hash mismatch"))
+
+
 def test_ignores_normal_build_failure():
     assert not builder_unavailable("error: builder for '/nix/store/foo.drv' failed")
     assert not builder_unavailable(b"error: hash mismatch")

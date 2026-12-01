@@ -33,9 +33,13 @@ _BUILDER_UNAVAILABLE_MARKERS = (
 )
 
 
-def builder_unavailable(stderr: bytes | str) -> bool:
+def builder_unavailable(stderr: bytes | bytearray | str) -> bool:
     """True when a nix build failed because the remote builder was unreachable."""
-    if isinstance(stderr, bytes):
+    # The deploy path accumulates stderr in a bytearray (run_command's
+    # stderr_sink), which is not a `bytes` instance but does not support
+    # `str in ...` either — without the conversion the check raises
+    # TypeError instead of falling back, failing the whole task.
+    if isinstance(stderr, (bytes, bytearray)):
         stderr = stderr.decode("utf-8", "replace")
     return any(marker in stderr for marker in _BUILDER_UNAVAILABLE_MARKERS)
 
