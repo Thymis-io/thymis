@@ -3,10 +3,12 @@
 	import ResizableColumns from 'svelte-resizable-columns/src/ResizableColumns';
 	import 'svelte-resizable-columns/src/resizableColumns.css';
 	import { taskStatus } from '#lib/taskstatus.js';
+	import { buildTaskTree, flattenTaskTree } from '#lib/taskTree.js';
 	import TaskbarActions from './TaskbarActions.svelte';
 	import TaskbarStatus from './TaskbarStatus.svelte';
 	import TaskbarMinimize from './TaskbarMinimize.svelte';
-	import TaskbarName from './TaskbarName.svelte';
+	import TaskTreeCell from './TaskTreeCell.svelte';
+	import { TaskTreeState } from './taskTreeState.svelte.js';
 	import RenderTimeAgo from '#lib/components/RenderTimeAgo.svelte';
 	import RenderTimeDuration from '#lib/components/RenderTimeDuration.svelte';
 	import type { GlobalState } from '#lib/state.svelte.js';
@@ -21,10 +23,9 @@
 	// The taskbar only ever shows the most recent tasks; the live store can grow
 	// past that via websocket updates, so cap the rendered list here.
 	const taskbarTaskLimit = 20;
-	let taskList = $derived(
-		Object.values($taskStatus)
-			.sort((a, b) => (a.submitted_time < b.submitted_time ? 1 : -1))
-			.slice(0, taskbarTaskLimit)
+	const tree = new TaskTreeState();
+	let rows = $derived(
+		flattenTaskTree(buildTaskTree(Object.values($taskStatus)).slice(0, taskbarTaskLimit), tree)
 	);
 
 	let headers = $derived([
@@ -44,7 +45,7 @@
 <div class="ds-taskbar-table">
 	<table class="w-full border-collapse" use:ResizableColumns>
 		<thead>
-			<tr class="sticky top-0">
+			<tr class="sticky top-0 z-10">
 				{#each headers.entries() as [i, header]}
 					<th style={header.additionalStyle}>
 						{#if i === headers.length - 1}
@@ -56,23 +57,30 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each taskList as task (task.id)}
+			{#each rows as row (row.kind === 'task' ? row.task.id : `more-${row.parentId}`)}
 				<tr>
-					<td class={tdClass}>
-						<TaskbarName {globalState} {task} />
-					</td>
-					<td class={tdClass}>
-						<TaskbarStatus {task} />
-					</td>
-					<td class={tdClass}>
-						<RenderTimeAgo class="block" timestamp={task.start_time} minSeconds={1} />
-					</td>
-					<td class={tdClass}>
-						<RenderTimeDuration class="block" start={task.start_time} end={task.end_time} />
-					</td>
-					<td class={tdClass}>
-						<TaskbarActions {task} />
-					</td>
+					{#if row.kind === 'more'}
+						<td class={tdClass} colspan={headers.length}>
+							<TaskTreeCell {row} {globalState} {tree} />
+						</td>
+					{:else}
+						{@const task = row.task}
+						<td class={tdClass}>
+							<TaskTreeCell {row} {globalState} {tree} />
+						</td>
+						<td class={tdClass}>
+							<TaskbarStatus {task} />
+						</td>
+						<td class={tdClass}>
+							<RenderTimeAgo class="block" timestamp={task.start_time} minSeconds={1} />
+						</td>
+						<td class={tdClass}>
+							<RenderTimeDuration class="block" start={task.start_time} end={task.end_time} />
+						</td>
+						<td class={tdClass}>
+							<TaskbarActions {task} />
+						</td>
+					{/if}
 				</tr>
 			{/each}
 		</tbody>
