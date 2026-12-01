@@ -190,9 +190,9 @@
 			<div class="meta">
 				<div class="meta-item">
 					<span class="meta-key">{$t('taskbar.status')}</span>
-					<span class="meta-val"
-						><TaskbarStatus task={task as TaskShort} showProgress={false} /></span
-					>
+					<span class="meta-val">
+						<TaskbarStatus task={task as TaskShort} showProgress={false} />
+					</span>
 				</div>
 				<div class="meta-item">
 					<span class="meta-key">{$t('task-details.task-id')}</span>
@@ -312,18 +312,18 @@
 							{#if transfer.running > 0 || transfer.failed > 0}
 								<div class="transfer-meta">
 									{#if transfer.running > 0}
-										<span
-											>{$t('task-details.transfer-active', {
+										<span>
+											{$t('task-details.transfer-active', {
 												values: { count: transfer.running }
-											})}</span
-										>
+											})}
+										</span>
 									{/if}
 									{#if transfer.failed > 0}
-										<span class="transfer-failed"
-											>{$t('task-details.transfer-failed', {
+										<span class="transfer-failed">
+											{$t('task-details.transfer-failed', {
 												values: { count: transfer.failed }
-											})}</span
-										>
+											})}
+										</span>
 									{/if}
 								</div>
 							{/if}

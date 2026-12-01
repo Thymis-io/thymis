@@ -110,9 +110,9 @@
 			/>
 		</div>
 		<div class="flex flex-col gap-2">
-			<span id="{key}-timer-on-unit-active" class="ds-form-label"
-				>{$t('config.timer-on-unit-active')}</span
-			>
+			<span id="{key}-timer-on-unit-active" class="ds-form-label">
+				{$t('config.timer-on-unit-active')}
+			</span>
 			<SystemdTimeSpanInput
 				aria-labelledby="{key}-timer-on-unit-active"
 				value={value.on_unit_active_sec}
@@ -125,9 +125,9 @@
 	{/if}
 	{#if value.timer_type !== 'continuous'}
 		<div class="flex flex-col gap-2">
-			<span id="{key}-timer-accuracy-sec" class="ds-form-label"
-				>{$t('config.timer-accuracy-sec')}</span
-			>
+			<span id="{key}-timer-accuracy-sec" class="ds-form-label">
+				{$t('config.timer-accuracy-sec')}
+			</span>
 			<SystemdTimeSpanInput
 				aria-labelledby="{key}-timer-accuracy-sec"
 				value={value.accuracy_sec}
@@ -137,9 +137,9 @@
 			/>
 		</div>
 		<div class="flex flex-col gap-2">
-			<span id="{key}-timer-randomized-delay-sec" class="ds-form-label"
-				>{$t('config.timer-randomized-delay-sec')}</span
-			>
+			<span id="{key}-timer-randomized-delay-sec" class="ds-form-label">
+				{$t('config.timer-randomized-delay-sec')}
+			</span>
 			<SystemdTimeSpanInput
 				aria-labelledby="{key}-timer-randomized-delay-sec"
 				value={value.randomized_delay_sec}

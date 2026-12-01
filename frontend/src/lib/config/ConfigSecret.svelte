@@ -234,14 +234,18 @@
 		<button
 			class="ds-btn whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
 			onclick={openEditModal}
-			{disabled}>{$t('secrets.edit')}</button
+			{disabled}
 		>
+			{$t('secrets.edit')}
+		</button>
 	{:else}
 		<button
 			class="ds-btn ds-btn-primary whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
 			onclick={openCreateModal}
-			{disabled}>{$t('secrets.create')}</button
+			{disabled}
 		>
+			{$t('secrets.create')}
+		</button>
 	{/if}
 </div>
 

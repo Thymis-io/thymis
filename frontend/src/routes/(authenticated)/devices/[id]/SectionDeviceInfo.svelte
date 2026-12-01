@@ -212,9 +212,9 @@
 		<div class="ds-kv-row">
 			<span class="ds-kv-key">{$t('device-details.notes')}</span>
 			<span class="ds-kv-val flex items-start gap-2">
-				<span class="whitespace-pre-wrap"
-					>{deploymentInfo.notes ?? $t('device-details.no-notes')}</span
-				>
+				<span class="whitespace-pre-wrap">
+					{deploymentInfo.notes ?? $t('device-details.no-notes')}
+				</span>
 				<button
 					onclick={openNotesModal}
 					class="shrink-0 mt-0.5"
