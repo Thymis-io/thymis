@@ -92,8 +92,10 @@
 		<button
 			class="ds-icon-btn ds-hamburger"
 			aria-label={$t('common.toggle-navigation')}
-			onclick={() => (drawerHidden = !drawerHidden)}><Menu size={18} /></button
+			onclick={() => (drawerHidden = !drawerHidden)}
 		>
+			<Menu size={18} />
+		</button>
 	{/if}
 
 	<nav class="breadcrumb" aria-label={$t('common.breadcrumb')}>

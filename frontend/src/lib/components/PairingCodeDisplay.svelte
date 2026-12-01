@@ -49,8 +49,10 @@
 			<span
 				class="playwright-snapshot-unstable text-base tracking-widest"
 				style="font-family: var(--ds-mono)"
-				data-testid="pairing-code">{pairingCode.code}</span
+				data-testid="pairing-code"
 			>
+				{pairingCode.code}
+			</span>
 			<button class="ds-btn ds-btn-sm" onclick={() => copy(pairingCode.code)}>
 				<Copy size={15} />
 				{$t('pairing-codes.copy-code')}
@@ -73,8 +75,10 @@
 					aria-selected={method === m}
 					class="method-tab"
 					class:active={method === m}
-					onclick={() => (method = m)}>{m}</button
+					onclick={() => (method = m)}
 				>
+					{m}
+				</button>
 			{/each}
 		</div>
 		<div class="code-box flex items-start gap-3 py-3 pl-4 pr-2">
@@ -97,8 +101,10 @@
 				class="underline"
 				href="https://thymis.io/docs/device-lifecycle/external-devices"
 				target="_blank"
-				rel="noopener">{$t('pairing-codes.docs-link')}</a
+				rel="noopener"
 			>
+				{$t('pairing-codes.docs-link')}
+			</a>
 		</p>
 	</section>
 </div>

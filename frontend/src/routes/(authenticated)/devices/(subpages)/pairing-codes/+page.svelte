@@ -73,8 +73,10 @@
 				class="code-link"
 				title={$t('pairing-codes.show-instructions')}
 				onclick={() => showCode(pairingCode)}
-				onkeydown={(e) => e.key === 'Enter' && showCode(pairingCode)}>{pairingCode.code}</span
+				onkeydown={(e) => e.key === 'Enter' && showCode(pairingCode)}
 			>
+				{pairingCode.code}
+			</span>
 		</td>
 		<td><RenderTimeAgo timestamp={pairingCode.created_at} /></td>
 		<td class="playwright-snapshot-unstable">{formatDate(pairingCode.expires_at)}</td>

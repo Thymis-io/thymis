@@ -25,8 +25,10 @@
 			class="cols-seg-btn"
 			class:active={value === v}
 			aria-pressed={value === v}
-			onclick={() => setColumns(v)}>{v}</button
+			onclick={() => setColumns(v)}
 		>
+			{v}
+		</button>
 	{/each}
 </div>
 

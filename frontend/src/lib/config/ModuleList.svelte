@@ -143,8 +143,10 @@
 				contextType,
 				context?.identifier,
 				nav.selectedModule
-			)}"><Pen size="18" /></a
+			)}"
 		>
+			<Pen size="18" />
+		</a>
 
 		<Tooltip type="auto">{$t('config.edit_tag_modules')}</Tooltip>
 	{/if}
@@ -181,9 +183,9 @@
 					<span class="truncate text-sm">{module.displayName}</span>
 				</a>
 				{#if canChangeModules && (nav.selectedTargetType !== 'config' || module.type !== 'thymis_controller.modules.thymis.ThymisDevice')}
-					<button class="ds-icon-btn self-center mr-1" onclick={() => (moduleToRemove = module)}
-						><Trash size={18} /></button
-					>
+					<button class="ds-icon-btn self-center mr-1" onclick={() => (moduleToRemove = module)}>
+						<Trash size={18} />
+					</button>
 
 					<Tooltip type="auto">{$t('config.remove_module')}</Tooltip>
 				{/if}
@@ -195,8 +197,9 @@
 			id="add-module"
 			class="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--ds-border-strong)] p-2 text-sm font-medium text-[var(--ds-text-dim)] transition-colors hover:border-[var(--ds-accent)] hover:bg-[var(--ds-accent-dim)] hover:text-[var(--ds-accent-strong)]"
 			onclick={() => (addModuleModalOpen = true)}
-			><Plus size={16} />{$t('config.add_module')}</button
 		>
+			<Plus size={16} />{$t('config.add_module')}
+		</button>
 
 		<Modal title={$t('config.add_module')} bind:open={addModuleModalOpen} outsideclose>
 			<div class="flex flex-col gap-3">
@@ -235,13 +238,13 @@
 							>
 								<ModuleIcon {module} />
 								<span class="flex min-w-0 flex-col">
-									<span class="truncate text-sm font-medium text-[var(--ds-text)]"
-										>{module.displayName}</span
-									>
+									<span class="truncate text-sm font-medium text-[var(--ds-text)]">
+										{module.displayName}
+									</span>
 									{#if module.description}
-										<span class="truncate text-xs text-[var(--ds-text-mute)]"
-											>{module.description}</span
-										>
+										<span class="truncate text-xs text-[var(--ds-text-mute)]">
+											{module.description}
+										</span>
 									{/if}
 								</span>
 							</button>

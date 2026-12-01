@@ -63,9 +63,9 @@
 				<Accordion flush class="mt-2">
 					<AccordionItem tag="span" paddingFlush="py-2" transitionType="fly">
 						{#snippet header()}
-							<span class="text-sm" style="color: var(--ds-accent-strong)"
-								>{$t('history.open-diff')}</span
-							>
+							<span class="text-sm" style="color: var(--ds-accent-strong)">
+								{$t('history.open-diff')}
+							</span>
 						{/snippet}
 						{#await fetchDiff(index !== data.history.length - 1 ? `${history.SHA1}~1` : '', index !== 0 ? history.SHA1 : '') then diffCode}
 							<MonospaceText language={diff} code={diffCode} />
