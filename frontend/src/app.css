@@ -402,6 +402,15 @@ body {
 .ds-table tbody tr:last-child td {
 	border-bottom: none;
 }
+/* Column `align` (DataTable) must beat the base left alignment above. */
+.ds-table th.text-right,
+.ds-table td.text-right {
+	text-align: right;
+}
+.ds-table th.text-center,
+.ds-table td.text-center {
+	text-align: center;
+}
 .ds-table th:first-child,
 .ds-table td:first-child {
 	padding-left: 18px;

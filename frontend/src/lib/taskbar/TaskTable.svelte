@@ -1,27 +1,22 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
-	import { page } from '$app/state';
 	import { SvelteSet } from 'svelte/reactivity';
 	import DataTable from '#lib/components/layout/DataTable.svelte';
-	import RowActions from '#lib/components/layout/RowActions.svelte';
-	import RowMenu, { type RowMenuItem } from '#lib/components/layout/RowMenu.svelte';
 	import RenderTimeAgo from '#lib/components/RenderTimeAgo.svelte';
 	import RenderTimeDuration from '#lib/components/RenderTimeDuration.svelte';
 	import type { GlobalState } from '#lib/state.svelte.js';
-	import { type TaskShort, cancelTask, retryTask } from '#lib/taskstatus.js';
+	import type { TaskShort } from '#lib/taskstatus.js';
 	import {
 		buildTaskTree,
 		flattenSubtaskTree,
 		flattenTaskTree,
 		type TaskNode
 	} from '#lib/taskTree.js';
+	import TaskbarActions from './TaskbarActions.svelte';
 	import TaskNameLink from './TaskNameLink.svelte';
 	import TaskbarStatus from './TaskbarStatus.svelte';
 	import TaskTreeIndent from './TaskTreeIndent.svelte';
 	import TaskTreeMore from './TaskTreeMore.svelte';
-	import Eye from 'lucide-svelte/icons/eye';
-	import RotateCcw from 'lucide-svelte/icons/rotate-ccw';
-	import Ban from 'lucide-svelte/icons/ban';
 
 	interface Props {
 		tasks: TaskShort[];
@@ -47,27 +42,6 @@
 	const toggle = (parentId: string) => {
 		if (!expanded.delete(parentId)) expanded.add(parentId);
 	};
-
-	const taskActions = (task: TaskShort): RowMenuItem[] => {
-		const items: RowMenuItem[] = [
-			{ label: $t('taskbar.details'), icon: Eye, href: `/tasks/${task.id}${page.url.search}` }
-		];
-		if (task.state === 'pending' || task.state === 'running') {
-			items.push({
-				label: $t('taskbar.cancel'),
-				icon: Ban,
-				variant: 'danger',
-				onclick: () => cancelTask(task.id)
-			});
-		} else if (task.state === 'completed' || task.state === 'failed') {
-			items.push({
-				label: $t('taskbar.retry'),
-				icon: RotateCcw,
-				onclick: () => retryTask(task.id)
-			});
-		}
-		return items;
-	};
 </script>
 
 <DataTable
@@ -77,7 +51,7 @@
 		{ label: $t('task-details.submitted') },
 		{ label: $t('taskbar.start-time') },
 		{ label: $t('taskbar.duration') },
-		{ label: $t('taskbar.actions'), align: 'right' }
+		{ label: $t('taskbar.actions'), align: 'right', class: 'w-px' }
 	]}
 	{rows}
 	empty={$t('taskbar.empty')}
@@ -110,9 +84,7 @@
 				<RenderTimeDuration class="block" start={task.start_time} end={task.end_time} />
 			</td>
 			<td>
-				<RowActions>
-					<RowMenu label={$t('taskbar.actions')} items={taskActions(task)} />
-				</RowActions>
+				<TaskbarActions {task} />
 			</td>
 		{/if}
 	{/snippet}
