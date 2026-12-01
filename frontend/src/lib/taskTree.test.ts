@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { TaskShort, TaskState } from './taskstatus';
 import {
+	VISIBLE_CHILDREN,
 	buildTaskTree,
 	flattenSubtaskTree,
 	flattenTaskTree,
@@ -26,48 +27,58 @@ const describeRows = (rows: TaskTreeRow[]) =>
 		row.kind === 'task' ? `${row.depth}:${row.task.id}` : `${row.depth}:more(${row.hidden})`
 	);
 
+/** Each line as the id of its task, `+` when the line goes on below the row. */
+const describeLines = (rows: TaskTreeRow[]) =>
+	rows.map((row) => row.lines.map((line) => `${line.parentId}${line.continues ? '+' : ''}`));
+
 const children = (parent: string, count: number) =>
 	Array.from({ length: count }, (_, i) => task(`${parent}${i}`, parent, { second: i + 1 }));
 
-describe('flattenTaskTree', () => {
-	it('shows 3 children without a more row', () => {
-		const rows = flattenTaskTree(buildTaskTree([task('p'), ...children('p', 3)]), new Set());
+const ids = (parent: string, count: number, depth: number) =>
+	Array.from({ length: count }, (_, i) => `${depth}:${parent}${i}`);
 
-		expect(describeRows(rows)).toEqual(['0:p', '1:p0', '1:p1', '1:p2']);
+const state = (expanded: string[] = [], collapsed: string[] = []) => ({
+	expanded: new Set(expanded),
+	collapsed: new Set(collapsed)
+});
+
+const N = VISIBLE_CHILDREN;
+
+describe('flattenTaskTree', () => {
+	it('shows the first children without a more row', () => {
+		const rows = flattenTaskTree(buildTaskTree([task('p'), ...children('p', N)]), state());
+
+		expect(describeRows(rows)).toEqual(['0:p', ...ids('p', N, 1)]);
 	});
 
-	it('hides the 4th child behind a more row', () => {
-		const rows = flattenTaskTree(buildTaskTree([task('p'), ...children('p', 4)]), new Set());
+	it('hides further children behind a more row', () => {
+		const rows = flattenTaskTree(buildTaskTree([task('p'), ...children('p', N + 1)]), state());
 
-		expect(describeRows(rows)).toEqual(['0:p', '1:p0', '1:p1', '1:p2', '1:more(1)']);
+		expect(describeRows(rows)).toEqual(['0:p', ...ids('p', N, 1), '1:more(1)']);
 	});
 
 	it('shows all children of an expanded parent and offers to show fewer', () => {
-		const rows = flattenTaskTree(buildTaskTree([task('p'), ...children('p', 4)]), new Set(['p']));
+		const rows = flattenTaskTree(buildTaskTree([task('p'), ...children('p', N + 1)]), state(['p']));
 
-		expect(describeRows(rows)).toEqual(['0:p', '1:p0', '1:p1', '1:p2', '1:p3', '1:more(1)']);
+		expect(describeRows(rows)).toEqual(['0:p', ...ids('p', N + 1, 1), '1:more(1)']);
 		expect(rows.at(-1)).toMatchObject({ kind: 'more', parentId: 'p', expanded: true });
 	});
 
 	it('applies the limit at each level', () => {
-		const tasks = [task('p'), ...children('p', 4), ...children('p0', 5)];
+		const tasks = [task('p'), ...children('p', N + 1), ...children('p0', N + 2)];
 
-		const collapsed = describeRows(flattenTaskTree(buildTaskTree(tasks), new Set(['p'])));
-		const expanded = describeRows(flattenTaskTree(buildTaskTree(tasks), new Set(['p', 'p0'])));
+		const collapsed = describeRows(flattenTaskTree(buildTaskTree(tasks), state(['p'])));
+		const expanded = describeRows(flattenTaskTree(buildTaskTree(tasks), state(['p', 'p0'])));
 
 		expect(collapsed).toEqual([
 			'0:p',
 			'1:p0',
-			'2:p00',
-			'2:p01',
-			'2:p02',
+			...ids('p0', N, 2),
 			'2:more(2)',
-			'1:p1',
-			'1:p2',
-			'1:p3',
+			...ids('p', N + 1, 1).slice(1),
 			'1:more(1)'
 		]);
-		expect(expanded.filter((row) => row.startsWith('2:p0'))).toHaveLength(5);
+		expect(expanded.filter((row) => row.startsWith('2:p0'))).toHaveLength(N + 2);
 	});
 
 	it('keeps children in submission order whatever their state', () => {
@@ -79,15 +90,50 @@ describe('flattenTaskTree', () => {
 			task('pending', 'p', { state: 'pending', second: 2 })
 		];
 
-		const rows = flattenTaskTree(buildTaskTree(tasks), new Set(['p']));
+		const rows = flattenTaskTree(buildTaskTree(tasks), state(['p']));
 
-		expect(describeRows(rows)).toEqual([
+		expect(describeRows(rows).slice(0, 5)).toEqual([
 			'0:p',
 			'1:completed',
 			'1:pending',
 			'1:failed',
-			'1:running',
+			'1:running'
+		]);
+	});
+
+	it('hides all children of a collapsed task, more row included, and still counts them', () => {
+		const tasks = [task('p'), ...children('p', N + 1), ...children('p0', 1)];
+
+		const rows = flattenTaskTree(buildTaskTree(tasks), state(['p'], ['p']));
+
+		expect(describeRows(rows)).toEqual(['0:p']);
+		expect(rows[0]).toMatchObject({ childCount: N + 1, collapsed: true });
+	});
+
+	it('does not count a task without children as collapsed', () => {
+		const rows = flattenTaskTree(buildTaskTree([task('p')]), state([], ['p']));
+
+		expect(rows[0]).toMatchObject({ childCount: 0, collapsed: false });
+	});
+
+	it("runs each task's line down to its last row: the more row, or else the last child", () => {
+		const tasks = [task('p'), ...children('p', N + 1), ...children('p0', 1)];
+
+		const rows = flattenTaskTree(buildTaskTree(tasks), state());
+
+		expect(describeRows(rows)).toEqual([
+			'0:p',
+			'1:p0',
+			'2:p00',
+			...ids('p', N, 1).slice(1),
 			'1:more(1)'
+		]);
+		expect(describeLines(rows)).toEqual([
+			[],
+			['p+'],
+			['p+', 'p0'],
+			...Array(N - 1).fill(['p+']),
+			['p']
 		]);
 	});
 });
@@ -105,22 +151,29 @@ describe('buildTaskTree', () => {
 
 describe('flattenSubtaskTree', () => {
 	it("draws a task's children at depth 0, in submission order and limited, with its more row", () => {
-		const subtasks = [
-			task('fourth', 'p', { state: 'running', second: 4 }),
-			task('second', 'p', { state: 'pending', second: 2 }),
-			task('first', 'p', { state: 'completed', second: 1 }),
-			task('third', 'p', { state: 'failed', second: 3 }),
-			task('below', 'first', { second: 5 })
-		];
+		const subtasks = [...children('p', N + 1).reverse(), task('below', 'p0', { second: 59 })];
 
-		const rows = flattenSubtaskTree(task('p', 'grandparent'), subtasks, new Set());
+		const rows = flattenSubtaskTree(task('p', 'grandparent'), subtasks, state());
 
-		expect(describeRows(rows)).toEqual(['0:first', '1:below', '0:second', '0:third', '0:more(1)']);
+		expect(describeRows(rows)).toEqual([
+			'0:p0',
+			'1:below',
+			...ids('p', N, 0).slice(1),
+			'0:more(1)'
+		]);
 		expect(rows.at(-1)).toMatchObject({ parentId: 'p' });
 	});
 
+	it("leaves out the line to `parent`, which isn't a row", () => {
+		const subtasks = [...children('p', 1), task('below', 'p0', { second: 59 })];
+
+		const rows = flattenSubtaskTree(task('p'), subtasks, state());
+
+		expect(describeLines(rows)).toEqual([[], ['p0']]);
+	});
+
 	it('keeps `parent` as the root when a cycle leads back to it', () => {
-		const rows = flattenSubtaskTree(task('p', 'c'), [task('c', 'p')], new Set());
+		const rows = flattenSubtaskTree(task('p', 'c'), [task('c', 'p')], state());
 
 		expect(describeRows(rows)).toEqual(['0:c']);
 	});

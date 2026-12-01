@@ -598,8 +598,11 @@
 		"page-subtitle": "Alle Vorgänge deines Projekts, neueste zuerst.",
 		"recent-hint": "Zeigt die {count} neuesten Vorgänge.",
 		"empty": "Noch keine Vorgänge.",
-		"show-more": "{count} weitere",
-		"show-less": "Weniger anzeigen"
+		"show-more": "{count} {count, plural, one {weiterer Untervorgang} other {weitere Untervorgänge}}",
+		"show-less": "Weniger anzeigen",
+		"subtask-count": "{count} {count, plural, one {Untervorgang} other {Untervorgänge}}",
+		"collapse": "Untervorgänge einklappen",
+		"expand": "Untervorgänge ausklappen"
 	},
 	"task-details": {
 		"overview": "Übersicht",

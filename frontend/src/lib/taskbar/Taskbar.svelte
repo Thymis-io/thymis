@@ -2,15 +2,13 @@
 	import { t } from 'svelte-i18n';
 	import ResizableColumns from 'svelte-resizable-columns/src/ResizableColumns';
 	import 'svelte-resizable-columns/src/resizableColumns.css';
-	import { SvelteSet } from 'svelte/reactivity';
 	import { taskStatus } from '#lib/taskstatus.js';
 	import { buildTaskTree, flattenTaskTree } from '#lib/taskTree.js';
 	import TaskbarActions from './TaskbarActions.svelte';
 	import TaskbarStatus from './TaskbarStatus.svelte';
 	import TaskbarMinimize from './TaskbarMinimize.svelte';
-	import TaskNameLink from './TaskNameLink.svelte';
-	import TaskTreeIndent from './TaskTreeIndent.svelte';
-	import TaskTreeMore from './TaskTreeMore.svelte';
+	import TaskTreeCell from './TaskTreeCell.svelte';
+	import { TaskTreeState } from './taskTreeState.svelte.js';
 	import RenderTimeAgo from '#lib/components/RenderTimeAgo.svelte';
 	import RenderTimeDuration from '#lib/components/RenderTimeDuration.svelte';
 	import type { GlobalState } from '#lib/state.svelte.js';
@@ -25,14 +23,10 @@
 	// The taskbar only ever shows the most recent tasks; the live store can grow
 	// past that via websocket updates, so cap the rendered list here.
 	const taskbarTaskLimit = 20;
-	const expanded = new SvelteSet<string>();
+	const tree = new TaskTreeState();
 	let rows = $derived(
-		flattenTaskTree(buildTaskTree(Object.values($taskStatus)).slice(0, taskbarTaskLimit), expanded)
+		flattenTaskTree(buildTaskTree(Object.values($taskStatus)).slice(0, taskbarTaskLimit), tree)
 	);
-
-	const toggle = (parentId: string) => {
-		if (!expanded.delete(parentId)) expanded.add(parentId);
-	};
 
 	let headers = $derived([
 		{ name: $t('taskbar.task-type') },
@@ -51,7 +45,7 @@
 <div class="ds-taskbar-table">
 	<table class="w-full border-collapse" use:ResizableColumns>
 		<thead>
-			<tr class="sticky top-0">
+			<tr class="sticky top-0 z-10">
 				{#each headers.entries() as [i, header]}
 					<th style={header.additionalStyle}>
 						{#if i === headers.length - 1}
@@ -67,19 +61,12 @@
 				<tr>
 					{#if row.kind === 'more'}
 						<td class={tdClass} colspan={headers.length}>
-							<TaskTreeMore
-								depth={row.depth}
-								hidden={row.hidden}
-								expanded={row.expanded}
-								ontoggle={() => toggle(row.parentId)}
-							/>
+							<TaskTreeCell {row} {globalState} {tree} />
 						</td>
 					{:else}
 						{@const task = row.task}
 						<td class={tdClass}>
-							<TaskTreeIndent depth={row.depth}>
-								<TaskNameLink {globalState} {task} />
-							</TaskTreeIndent>
+							<TaskTreeCell {row} {globalState} {tree} />
 						</td>
 						<td class={tdClass}>
 							<TaskbarStatus {task} />

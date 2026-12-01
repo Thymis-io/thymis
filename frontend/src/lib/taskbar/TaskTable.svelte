@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
-	import { SvelteSet } from 'svelte/reactivity';
 	import DataTable from '#lib/components/layout/DataTable.svelte';
 	import RenderTimeAgo from '#lib/components/RenderTimeAgo.svelte';
 	import RenderTimeDuration from '#lib/components/RenderTimeDuration.svelte';
@@ -13,10 +12,9 @@
 		type TaskNode
 	} from '#lib/taskTree.js';
 	import TaskbarActions from './TaskbarActions.svelte';
-	import TaskNameLink from './TaskNameLink.svelte';
 	import TaskbarStatus from './TaskbarStatus.svelte';
-	import TaskTreeIndent from './TaskTreeIndent.svelte';
-	import TaskTreeMore from './TaskTreeMore.svelte';
+	import TaskTreeCell from './TaskTreeCell.svelte';
+	import { TaskTreeState } from './taskTreeState.svelte.js';
 
 	interface Props {
 		tasks: TaskShort[];
@@ -31,17 +29,13 @@
 
 	const columnCount = 6;
 
-	const expanded = new SvelteSet<string>();
+	const tree = new TaskTreeState();
 
 	let rows = $derived.by(() => {
-		if (parent) return flattenSubtaskTree(parent, tasks, expanded);
+		if (parent) return flattenSubtaskTree(parent, tasks, tree);
 		const roots = buildTaskTree(tasks);
-		return flattenTaskTree(filter ? roots.filter(filter) : roots, expanded);
+		return flattenTaskTree(filter ? roots.filter(filter) : roots, tree);
 	});
-
-	const toggle = (parentId: string) => {
-		if (!expanded.delete(parentId)) expanded.add(parentId);
-	};
 </script>
 
 <DataTable
@@ -59,19 +53,12 @@
 	{#snippet row(item)}
 		{#if item.kind === 'more'}
 			<td colspan={columnCount}>
-				<TaskTreeMore
-					depth={item.depth}
-					hidden={item.hidden}
-					expanded={item.expanded}
-					ontoggle={() => toggle(item.parentId)}
-				/>
+				<TaskTreeCell row={item} {globalState} {tree} />
 			</td>
 		{:else}
 			{@const task = item.task}
 			<td>
-				<TaskTreeIndent depth={item.depth}>
-					<TaskNameLink {globalState} {task} />
-				</TaskTreeIndent>
+				<TaskTreeCell row={item} {globalState} {tree} />
 			</td>
 			<td><TaskbarStatus {task} showProgress={false} /></td>
 			<td>

@@ -5,10 +5,31 @@ export const VISIBLE_CHILDREN = 3;
 
 export type TaskNode = { task: TaskShort; children: TaskNode[] };
 
+/**
+ * A line from a task down to its subtasks, passing a row; a row's lines are ordered outermost
+ * first. `parentId` owns the line, and `continues` tells whether it goes on below this row.
+ * The last line comes from the row's own parent and curves into the row.
+ */
+export type TreeLine = { parentId: string; continues: boolean };
+
 /** A task, or the "more" row toggling a parent's `hidden` children. */
 export type TaskTreeRow =
-	| { kind: 'task'; task: TaskShort; depth: number }
-	| { kind: 'more'; parentId: string; hidden: number; expanded: boolean; depth: number };
+	| {
+			kind: 'task';
+			task: TaskShort;
+			depth: number;
+			lines: TreeLine[];
+			childCount: number;
+			collapsed: boolean;
+	  }
+	| {
+			kind: 'more';
+			parentId: string;
+			hidden: number;
+			expanded: boolean;
+			depth: number;
+			lines: TreeLine[];
+	  };
 
 /** Tasks whose parent isn't in `tasks` become roots, newest first; tasks on a cycle are left out. */
 export const buildTaskTree = (tasks: TaskShort[]): TaskNode[] => {
@@ -30,42 +51,63 @@ export const buildTaskTree = (tasks: TaskShort[]): TaskNode[] => {
 	return roots.sort((a, b) => b.task.submitted_time.localeCompare(a.task.submitted_time));
 };
 
-/** Depth-first rows; each task shows VISIBLE_CHILDREN children unless it is in `expanded`. */
+/**
+ * Depth-first rows. A task in `collapsed` shows none of its children; otherwise it shows
+ * VISIBLE_CHILDREN of them unless it is in `expanded`.
+ */
 export const flattenTaskTree = (
 	roots: TaskNode[],
-	expanded: ReadonlySet<string>,
+	{ expanded, collapsed }: { expanded: ReadonlySet<string>; collapsed: ReadonlySet<string> },
 	rootDepth = 0
 ): TaskTreeRow[] => {
 	const rows: TaskTreeRow[] = [];
-	const visit = (node: TaskNode, depth: number) => {
-		rows.push({ kind: 'task', task: node.task, depth });
-		const isExpanded = expanded.has(node.task.id);
+	const visit = (node: TaskNode, depth: number, lines: TreeLine[]) => {
+		const id = node.task.id;
+		const isCollapsed = collapsed.has(id) && node.children.length > 0;
+		rows.push({
+			kind: 'task',
+			task: node.task,
+			depth,
+			lines,
+			childCount: node.children.length,
+			collapsed: isCollapsed
+		});
+		if (isCollapsed) return;
+
+		const isExpanded = expanded.has(id);
 		const shown = isExpanded ? node.children : node.children.slice(0, VISIBLE_CHILDREN);
-		for (const child of shown) visit(child, depth + 1);
-		if (node.children.length > VISIBLE_CHILDREN) {
+		const hasMore = node.children.length > VISIBLE_CHILDREN;
+		shown.forEach((child, i) => {
+			const continues = hasMore || i < shown.length - 1;
+			visit(child, depth + 1, [...lines, { parentId: id, continues }]);
+		});
+		if (hasMore) {
 			rows.push({
 				kind: 'more',
-				parentId: node.task.id,
+				parentId: id,
 				hidden: node.children.length - VISIBLE_CHILDREN,
 				expanded: isExpanded,
-				depth: depth + 1
+				depth: depth + 1,
+				lines: [...lines, { parentId: id, continues: false }]
 			});
 		}
 	};
-	for (const root of roots) visit(root, rootDepth);
+	for (const root of roots) visit(root, rootDepth, []);
 	return rows;
 };
 
-/** Rows for `parent`'s descendants, its children at depth 0, without `parent`. */
+/** Rows for `parent`'s descendants, its children at depth 0 and without a line to `parent`. */
 export const flattenSubtaskTree = (
 	parent: TaskShort,
 	subtasks: TaskShort[],
-	expanded: ReadonlySet<string>
+	state: { expanded: ReadonlySet<string>; collapsed: ReadonlySet<string> }
 ): TaskTreeRow[] => {
 	// Unlinked so `parent` stays a root even if a cycle leads back to it.
 	const root = { ...parent, parent_task_id: undefined };
 	const node = buildTaskTree([root, ...subtasks]).find((node) => node.task === root)!;
-	return flattenTaskTree([node], expanded, -1).slice(1);
+	return flattenTaskTree([node], state, -1)
+		.slice(1)
+		.map((row) => ({ ...row, lines: row.lines.slice(1) }));
 };
 
 /** Loaded tasks with live updates, plus live tasks below them or `anchorIds`. */
