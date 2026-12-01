@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
-	import { taskStatus } from '#lib/taskstatus.js';
+	import { taskClock, taskStatus } from '#lib/taskstatus.js';
+	import { monotonicProgressPercent } from '#lib/taskprogress.js';
 	import PendingIcon from 'lucide-svelte/icons/clock';
 	import RunningIcon from 'lucide-svelte/icons/loader-circle';
 	import ListIcon from 'lucide-svelte/icons/list';
@@ -27,17 +28,14 @@
 
 	const isActive = $derived(runningTasks.length > 0 || pendingTasks.length > 0);
 
-	const progressScalingFunction = (done: number, expected: number) => {
-		const f = (x: number) => x * x + 1;
-		if (done === 0 || expected === 0) return 0;
-		return Math.min(1, f(done) / f(expected)) * 100;
-	};
-	// Progress is shown for the latest task only while it is still running.
-	const progress = $derived.by(() => {
-		const ns = latestTask?.state === 'running' ? latestTask?.nix_status : null;
-		if (!ns) return null;
-		return progressScalingFunction(ns.done, ns.expected);
-	});
+	const progress = $derived(
+		latestTask && (latestTask.state === 'running' || latestTask.progress?.state === 'running')
+			? monotonicProgressPercent(latestTask.id, latestTask.progress, $taskClock)
+			: null
+	);
+	const stepLabel = $derived(
+		latestTask?.progress?.step_key ? $t(`taskbar.step-${latestTask.progress.step_key}`) : ''
+	);
 
 	const versionInfo: {
 		version: string;
@@ -67,7 +65,7 @@
 				<TaskbarStatus task={latestTask} showProgress={false} />
 			</span>
 			{#if progress !== null}
-				<span class="ds-mini-progress shrink-0" aria-hidden="true">
+				<span class="ds-mini-progress shrink-0" aria-hidden="true" title={stepLabel}>
 					<span style="width: {progress}%"></span>
 				</span>
 				<span class="shrink-0 text-xs tabular-nums text-[var(--ds-text-mute)]">

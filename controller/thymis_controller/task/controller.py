@@ -18,6 +18,7 @@ from thymis_controller.models.task import (
     TaskSubmissionData,
 )
 from thymis_controller.task.executor import TaskWorkerPoolManager
+from thymis_controller.task.progress import progress_for_task
 
 if TYPE_CHECKING:
     from thymis_controller.network_relay import NetworkRelay
@@ -173,8 +174,9 @@ class TaskController:
         return subtask
 
     def get_task(self, task_id: str, db_session: Session) -> models.Task:
+        task = crud.task.get_task_by_id(db_session, task_id)
         return models.task.Task.from_orm_task(
-            crud.task.get_task_by_id(db_session, task_id),
+            task, progress_for_task(db_session, task)
         )
 
     def cancel_task(self, task_id: str):

@@ -139,12 +139,29 @@ class NixTransferSummary(BaseModel):
     other: Optional[NixTransferStatus] = None
 
 
+class NixActivityStatus(BaseModel):
+    """Progress of one kind of nix activity (builds, realise, copy paths).
+
+    The flat ``done``/``expected`` counters on ``ParsedNixProcess`` sum these
+    across units that are not comparable (derivations, paths). Keeping the
+    per-kind numbers lets the progress estimator weight what is actually
+    being worked on.
+    """
+
+    type: int
+    done: int
+    expected: int
+    running: int
+    failed: int
+
+
 class ParsedNixProcess(BaseModel):
     done: int
     expected: int
     running: int
     failed: int
     transfer: NixTransferSummary
+    activities: dict[str, NixActivityStatus] = {}
     errors: list[ErrorInfoNixLine] = []
     logs_by_level: dict[int, list[str]] = {}
 
@@ -445,11 +462,14 @@ class NixParser:
         }
     )
 
-    def calc_activities_done_expected_failed(self):
+    def calc_activities_done_expected_failed(
+        self,
+    ) -> tuple[int, int, int, int, dict[str, NixActivityStatus]]:
         global_done = 0
         global_running = 0
         global_expected = 0
         global_failed = 0
+        by_type: dict[str, NixActivityStatus] = {}
         for type_, activities in self.activities_done_expect_failed_by_type.items():
             if type_ not in self.ITEM_PROGRESS_ACTIVITIES:
                 continue
@@ -466,7 +486,14 @@ class NixParser:
             global_running += running
             global_expected += expected
             global_failed += failed
-        return global_done, global_expected, global_running, global_failed
+            by_type[ActivityType(type_).name.lower()] = NixActivityStatus(
+                type=int(type_),
+                done=done,
+                expected=expected,
+                running=running,
+                failed=failed,
+            )
+        return global_done, global_expected, global_running, global_failed, by_type
 
     def calc_transfer_status(self) -> NixTransferSummary:
         # nix nests the file downloads (FILE_TRANSFER) that move a store path's
@@ -558,6 +585,7 @@ class NixParser:
             global_expected,
             global_running,
             global_failed,
+            activities,
         ) = self.calc_activities_done_expected_failed()
         transfer = self.calc_transfer_status()
 
@@ -567,6 +595,7 @@ class NixParser:
             running=global_running,
             failed=global_failed,
             transfer=transfer,
+            activities=activities,
             errors=self.errors,
             logs_by_level={
                 0: self.error_logs,

@@ -12,6 +12,7 @@ from pydantic import (
 )
 from thymis_agent import messages
 from thymis_controller.nix.log_parse import (
+    NixActivityStatus,
     NixTransferStatus,
     NixTransferSummary,
     ParsedNixProcess,
@@ -22,8 +23,6 @@ type TaskState = Literal["pending", "running", "completed", "failed"]
 if TYPE_CHECKING:
     import thymis_controller.db_models as db_models
 
-# sent from controller to frontend
-
 
 class NixProcessStatus(BaseModel):
     done: int
@@ -31,10 +30,68 @@ class NixProcessStatus(BaseModel):
     running: int
     failed: int
     transfer: Optional[NixTransferSummary] = None
+    activities: Optional[dict[str, NixActivityStatus]] = None
+
+
+class TaskProgressStep(BaseModel):
+    """One weighted step of a task, with the fraction of that step that is done."""
+
+    key: str
+    weight: float = Field(ge=0, le=1)
+    fraction: float = Field(ge=0, le=1)
+    state: TaskState = "pending"
+    # How ``fraction`` was obtained. The UI uses this to keep time-estimated
+    # steps moving between task updates without inventing movement for steps
+    # backed by real counters.
+    measure: Literal[
+        "counters", "transfers", "estimated", "children", "none"
+    ] = "estimated"
+    started_at: Optional[datetime.datetime] = None
+    estimate_seconds: Optional[float] = None
+    extrapolate_to: Optional[float] = Field(default=None, ge=0, le=1)
+
+    @field_serializer("started_at")
+    def _ser_dt(self, dt: datetime.datetime | None) -> str | None:
+        return _serialize_datetime(dt)
+
+
+class TaskProgress(BaseModel):
+    """A piecewise-linear progress estimate for a whole task.
+
+    ``percent`` is the weighted sum of the steps below. The step list is kept
+    so the UI can extrapolate time-estimated steps and show a breakdown.
+    """
+
+    percent: float = Field(ge=0, le=100)
+    step_key: Optional[str] = None
+    step_index: int = 0
+    step_count: int = 0
+    steps: list[TaskProgressStep] = []
+    eta_seconds: Optional[float] = None
+    state: TaskState = "pending"
+    started_at: Optional[datetime.datetime] = None
+
+    @field_serializer("started_at")
+    def _ser_started_at(self, dt: datetime.datetime | None) -> str | None:
+        return _serialize_datetime(dt)
+
+
+def _serialize_datetime(dt: datetime.datetime | None) -> str | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        # treat stored naive values as UTC
+        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    else:
+        dt = dt.astimezone(datetime.timezone.utc)
+    return dt.isoformat().replace("+00:00", "Z")
 
 
 class TaskProcess(BaseModel):
     process_index: int
+
+    started_at: Optional[datetime.datetime] = None
+    ended_at: Optional[datetime.datetime] = None
 
     process_program: Optional[str]
     process_args: Optional[list[str]]
@@ -53,10 +110,16 @@ class TaskProcess(BaseModel):
     nix_notice_logs: Optional[JsonValue]
     nix_info_logs: Optional[JsonValue]
 
+    @field_serializer("started_at", "ended_at")
+    def _ser_process_dt(self, dt: datetime.datetime | None) -> str | None:
+        return _serialize_datetime(dt)
+
     @classmethod
     def from_orm_task(cls, task_process: "db_models.TaskProcess") -> "TaskProcess":
         return cls(
             process_index=task_process.process_index,
+            started_at=task_process.started_at,
+            ended_at=task_process.ended_at,
             process_program=task_process.process_program,
             process_args=task_process.process_args,
             process_env=task_process.process_env,
@@ -92,20 +155,16 @@ class Task(BaseModel):
     children: Optional[list[uuid.UUID]] = None
 
     processes: list[TaskProcess] = []
+    progress: Optional[TaskProgress] = None
 
     @field_serializer("submitted_time", "start_time", "end_time")
     def _ser_dt(self, dt: datetime.datetime | None) -> str | None:
-        if dt is None:
-            return None
-        if dt.tzinfo is None:
-            # treat stored naive values as UTC
-            dt = dt.replace(tzinfo=datetime.timezone.utc)
-        else:
-            dt = dt.astimezone(datetime.timezone.utc)
-        return dt.isoformat().replace("+00:00", "Z")
+        return _serialize_datetime(dt)
 
     @classmethod
-    def from_orm_task(cls, task: "db_models.Task") -> "Task":
+    def from_orm_task(
+        cls, task: "db_models.Task", progress: Optional[TaskProgress] = None
+    ) -> "Task":
         try:
             # first check wether TaskSubmissionData is still parseable, if not, return None for task_submission_data
             submission_data = TaskSubmissionDataWrapper(
@@ -115,6 +174,10 @@ class Task(BaseModel):
         except ValidationError:
             submission_data = None
             submission_data_raw = task.task_submission_data
+        if progress is None:
+            from thymis_controller.task.progress import estimate_task_progress
+
+            progress = estimate_task_progress(task)
         return cls(
             id=task.id,
             submitted_time=task.submitted_time,
@@ -128,6 +191,7 @@ class Task(BaseModel):
             parent_task_id=task.parent_task_id,
             children=task.children,
             processes=[TaskProcess.from_orm_task(tp) for tp in task.processes],
+            progress=progress,
         )
 
 
@@ -141,20 +205,16 @@ class TaskShort(BaseModel):
     exception: Optional[str]
     task_submission_data: Optional["TaskSubmissionData"]
     nix_status: Optional[NixProcessStatus]
+    progress: Optional[TaskProgress] = None
 
     @field_serializer("submitted_time", "start_time", "end_time")
     def _ser_dt(self, dt: datetime.datetime | None) -> str | None:
-        if dt is None:
-            return None
-        if dt.tzinfo is None:
-            # treat stored naive values as UTC
-            dt = dt.replace(tzinfo=datetime.timezone.utc)
-        else:
-            dt = dt.astimezone(datetime.timezone.utc)
-        return dt.isoformat().replace("+00:00", "Z")
+        return _serialize_datetime(dt)
 
     @classmethod
-    def from_orm_task(cls, task: "db_models.Task") -> "TaskShort":
+    def from_orm_task(
+        cls, task: "db_models.Task", progress: Optional[TaskProgress] = None
+    ) -> "TaskShort":
         try:
             # first check wether TaskSubmissionData is still parseable, if not, return None for task_submission_data
             submission_data = TaskSubmissionDataWrapper(
@@ -162,6 +222,10 @@ class TaskShort(BaseModel):
             ).inner
         except ValidationError:
             submission_data = None
+        if progress is None:
+            from thymis_controller.task.progress import estimate_task_progress
+
+            progress = estimate_task_progress(task)
         return cls(
             id=task.id,
             task_type=task.task_type,
@@ -174,6 +238,7 @@ class TaskShort(BaseModel):
             nix_status=next(
                 (p.nix_status for p in reversed(task.processes) if p.nix_status), None
             ),
+            progress=progress,
         )
 
 
@@ -460,6 +525,9 @@ __all__ = [
     "NixTransferStatus",
     "NixTransferSummary",
     "NixProcessStatus",
+    "NixActivityStatus",
+    "TaskProgress",
+    "TaskProgressStep",
     "TaskShort",
     "TaskSubmission",
     "TaskSubmissionData",

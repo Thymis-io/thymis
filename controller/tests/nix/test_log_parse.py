@@ -318,6 +318,32 @@ def test_download_and_upload_are_reported_side_by_side():
     assert status.transfer.other is None
 
 
+def test_activities_are_reported_per_type():
+    parser = NixParser()
+    buffer = bytearray(
+        b"".join(
+            [
+                nix_line(
+                    start_activity(1, ActivityType.BUILDS, "building 2 derivations")
+                ),
+                nix_line(progress(1, 1, 2, running=1)),
+                nix_line(start_activity(2, ActivityType.COPY_PATHS, "copying 5 paths")),
+                nix_line(progress(2, 4, 5, running=1)),
+            ]
+        )
+    )
+
+    assert parser.process_buffer(buffer)
+    status = parser.get_model()
+
+    assert status.activities["builds"].done == 1
+    assert status.activities["builds"].expected == 2
+    assert status.activities["copy_paths"].done == 4
+    assert status.activities["copy_paths"].expected == 5
+    # The flat counters still sum both item kinds for older clients.
+    assert (status.done, status.expected) == (5, 7)
+
+
 def test_copy_counters_ignore_byte_level_path_progress():
     """Process counters count items (paths), never the bytes of a single path.
 

@@ -10,6 +10,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 from thymis_controller import crud, db_models, models
 from thymis_controller.task.controller import TaskController
+from thymis_controller.task.progress import progress_for_task
 
 logger = logging.getLogger(__name__)
 
@@ -112,16 +113,21 @@ class TaskWebsocketSubscriber:
                         self.reset_subscribed_task(task_id)
                         with Session(self.db_engine) as db_session:
                             task = self.controller.get_task(task_id, db_session)
-                        subscribed_task = self.create_subscribed_task(task)
+                        subscribed_task = self.create_subscribed_task(
+                            task, task.progress
+                        )
                     await self.websocket.send_json(
                         SubscribedTask(
                             task_id=task_id, task=subscribed_task
                         ).model_dump(mode="json")
                     )
 
-    def create_subscribed_task(self, db_task: db_models.Task):
+    def create_subscribed_task(self, db_task: db_models.Task, progress=None):
         # pylint: disable=attribute-defined-outside-init
-        task = models.Task.from_orm_task(db_task)
+        if progress is None:
+            with Session(self.db_engine) as db_session:
+                progress = progress_for_task(db_session, db_task)
+        task = models.Task.from_orm_task(db_task, progress=progress)
 
         for process in task.processes:
             if process.process_index not in self.process_counter:
@@ -171,13 +177,35 @@ class TaskWebsocketSubscriber:
     def enqueue_task(self, task_message: TaskMessage):
         self.loop.call_soon_threadsafe(self.task_queue.put_nowait, task_message)
 
+    def _short_task(self, task: db_models.Task):
+        with Session(self.db_engine) as db_session:
+            progress = progress_for_task(db_session, task)
+        return crud.task.TaskShort.from_orm_task(task, progress)
+
+    def _notify_short_task(self, task: db_models.Task):
+        short_task = self._short_task(task)
+        self.enqueue_task(ShortTaskUpdate(task_id=task.id, task=short_task))
+
+    def _notify_ancestor_progress(self, task: db_models.Task):
+        """A composite task's bar is made of its children: update the parents."""
+        with Session(self.db_engine) as db_session:
+            parent_id = task.parent_task_id
+            seen = {task.id}
+            while parent_id and parent_id not in seen:
+                seen.add(parent_id)
+                parent = crud.task.get_task_by_id(db_session, parent_id)
+                progress = progress_for_task(db_session, parent)
+                short_task = crud.task.TaskShort.from_orm_task(parent, progress)
+                self.enqueue_task(ShortTaskUpdate(task_id=parent.id, task=short_task))
+                parent_id = parent.parent_task_id
+
     def notify_new_task(self, task: db_models.Task):
-        short_task = crud.task.TaskShort.from_orm_task(task)
-        self.enqueue_task(NewShortTask(task_id=task.id, task=short_task))
+        self._notify_short_task(task)
+        self._notify_ancestor_progress(task)
 
     def notify_task_update(self, task: db_models.Task):
-        short_task = crud.task.TaskShort.from_orm_task(task)
-        self.enqueue_task(ShortTaskUpdate(task_id=task.id, task=short_task))
+        self._notify_short_task(task)
+        self._notify_ancestor_progress(task)
 
     def notify_task_output(self, task: db_models.Task):
         with self.process_subscribed_task_lock:
@@ -187,3 +215,8 @@ class TaskWebsocketSubscriber:
                         task_id=task.id, task=self.create_subscribed_task(task)
                     )
                 )
+        # Nix status/output updates are what move a running task's progress.
+        # The taskbar and task list listen to short tasks, not to the output
+        # stream of the task detail page.
+        self._notify_short_task(task)
+        self._notify_ancestor_progress(task)

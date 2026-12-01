@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, load_only, selectinload
 from thymis_controller import db_models
 from thymis_controller.models.task import TaskShort, TaskState
+from thymis_controller.task.progress import progress_for_tasks
 
 
 def create(
@@ -47,10 +48,16 @@ def get_tasks_short(db_session: Session, limit: int = 100, offset: int = 0):
                 db_models.Task.start_time,
                 db_models.Task.end_time,
                 db_models.Task.exception,
+                db_models.Task.children,
+                db_models.Task.parent_task_id,
                 db_models.Task.task_submission_data,
             ),
             selectinload(db_models.Task.processes).load_only(
-                db_models.TaskProcess.nix_status
+                db_models.TaskProcess.process_index,
+                db_models.TaskProcess.process_program,
+                db_models.TaskProcess.started_at,
+                db_models.TaskProcess.ended_at,
+                db_models.TaskProcess.nix_status,
             ),
         )
         .order_by(db_models.Task.submitted_time.desc())
@@ -58,7 +65,8 @@ def get_tasks_short(db_session: Session, limit: int = 100, offset: int = 0):
         .offset(offset)
     ).all()
 
-    return [TaskShort.from_orm_task(task) for task in all_tasks]
+    progress = progress_for_tasks(db_session, all_tasks)
+    return [TaskShort.from_orm_task(task, progress.get(task.id)) for task in all_tasks]
 
 
 def get_task_count(db_session: Session):
