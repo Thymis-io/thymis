@@ -64,7 +64,13 @@ let
             kill "$HOLDER" 2>/dev/null || true
         done
         # A killed watchdog's sleep child can keep the lock for up to 30s.
-        ${pkgs.util-linux}/bin/flock -w 30 9 || exit 0
+        # Giving up here leaves the display unconfigured: the lock holder is a
+        # leftover of a previous X session and cannot touch the new one, which
+        # is how a rotated kiosk came up sideways after a display-manager
+        # restart. Configure the display anyway and let the holder supervise it.
+        if ! ${pkgs.util-linux}/bin/flock -w 30 9; then
+            LOCK_HELD_ELSEWHERE=1
+        fi
     fi
 
     hdmi_section() {
@@ -203,6 +209,12 @@ let
     # Apply the configured mode once; the health check below only recovers.
     apply_mode "$CURRENT_MODE"
     check
+
+    # Without the lock, another watchdog supervises the display (this session's
+    # own, or a leftover of a previous one); we only made sure that it is
+    # configured.
+    [ -n "$LOCK_HELD_ELSEWHERE" ] && exit 0
+
     # Reapply on screen-change events (KVM switch, display power cycle) and poll
     # every 30 seconds, so a wedged output is recovered even without an event.
     while true; do
