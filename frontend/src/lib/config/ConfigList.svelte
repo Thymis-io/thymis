@@ -37,9 +37,9 @@
 				{#each Object.entries(setting.type['list-of']) as [keyEntry, settingEntry]}
 					<div class="flex flex-col gap-2">
 						{#if settingEntry.displayName}
-							<span id="{key}-{i}-{keyEntry}" class="ds-form-label"
-								>{$t(`${settingEntry.displayName}`)}</span
-							>
+							<span id="{key}-{i}-{keyEntry}" class="ds-form-label">
+								{$t(`${settingEntry.displayName}`)}
+							</span>
 						{/if}
 						<ConfigRenderer
 							key="{key}-{i}-{keyEntry}"

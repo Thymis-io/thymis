@@ -198,9 +198,9 @@
 					{deviceType && deviceType in deviceTypes ? deviceTypes[deviceType] : deviceType}
 				</span>
 			{:else}
-				<span style="color: var(--ds-text-mute)"
-					>{$t('hardware-devices.table.unknown-device-type')}</span
-				>
+				<span style="color: var(--ds-text-mute)">
+					{$t('hardware-devices.table.unknown-device-type')}
+				</span>
 			{/if}
 		</td>
 		<td>{deploymentInfo.ram_bytes != null ? formatRamSize(deploymentInfo.ram_bytes) : ''}</td>
@@ -212,15 +212,17 @@
 					</div>
 				{/each}
 			{:else}
-				<span style="color: var(--ds-text-mute)"
-					>{$t('hardware-devices.table.no-hardware-ids')}</span
-				>
+				<span style="color: var(--ds-text-mute)">
+					{$t('hardware-devices.table.no-hardware-ids')}
+				</span>
 			{/if}
 		</td>
 		<td
 			class="max-w-96 overflow-hidden whitespace-nowrap text-ellipsis"
-			title={deploymentInfo.notes}>{deploymentInfo.notes ?? ''}</td
+			title={deploymentInfo.notes}
 		>
+			{deploymentInfo.notes ?? ''}
+		</td>
 		<td>
 			<RowActions>
 				<RowMenu

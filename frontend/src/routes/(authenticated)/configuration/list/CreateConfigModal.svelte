@@ -84,23 +84,23 @@
 >
 	<form>
 		<div class="mb-4">
-			<Label for="display-name"
-				>{$t('create-configuration.display-name')}
+			<Label for="display-name">
+				{$t('create-configuration.display-name')}
 				<Input id="display-name" bind:value={displayName} />
 				{#if nameValidation(globalState, displayName, 'config')}
 					<Helper color="red">{nameValidation(globalState, displayName, 'config')}</Helper>
 				{:else}
-					<Helper color="green"
-						>{$t('create-configuration.name-helper', {
+					<Helper color="green">
+						{$t('create-configuration.name-helper', {
 							values: { identifier: nameToIdentifier(displayName) }
-						})}</Helper
-					>
+						})}
+					</Helper>
 				{/if}
 			</Label>
 		</div>
 		<div class="mb-4">
-			<Label for="device-type"
-				>{$t('create-configuration.device-type')}
+			<Label for="device-type">
+				{$t('create-configuration.device-type')}
 				<Select id="device-type" items={deviceTypesSelect} bind:value={selectedDeviceType} />
 				{#if deviceTypeValidation(selectedDeviceType)}
 					<Helper color="red">{deviceTypeValidation(selectedDeviceType)}</Helper>

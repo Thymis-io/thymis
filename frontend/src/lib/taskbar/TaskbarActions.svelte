@@ -22,6 +22,8 @@
 	{/if}
 	<a
 		class="ds-btn ds-btn-sm ds-btn-primary whitespace-nowrap"
-		href="/tasks/{task.id}{page.url.search}">{$t('taskbar.details')}</a
+		href="/tasks/{task.id}{page.url.search}"
 	>
+		{$t('taskbar.details')}
+	</a>
 </div>

@@ -175,11 +175,11 @@
 				</div>
 			</td>
 			{@const deviceCount = deviceCountForConfig(config.data.identifier)}
-			<td
-				><span class="ds-count" class:empty={deviceCount === 0}
-					><Server size={14} />{deviceCount}</span
-				></td
-			>
+			<td>
+				<span class="ds-count" class:empty={deviceCount === 0}>
+					<Server size={14} />{deviceCount}
+				</span>
+			</td>
 
 			<td>
 				<RowActions>

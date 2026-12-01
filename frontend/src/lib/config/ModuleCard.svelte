@@ -207,17 +207,18 @@
 								<Tooltip type="auto" class="z-50">
 									<P size="sm" class="whitespace-pre-line">{$t('config.passed')}</P>
 									{#if otherDefinitions?.length > 0}
-										<P size="sm" class="whitespace-pre-line mt-2">{$t('config.otherDefinitions')}</P
-										>
+										<P size="sm" class="whitespace-pre-line mt-2">
+											{$t('config.otherDefinitions')}
+										</P>
 										<div class="grid grid-cols-2 gap-x-4">
 											{#each otherDefinitions as otherDefinition}
 												<DefinitionLine origin={otherDefinition} value={otherDefinition.setting} />
 											{/each}
 										</div>
 									{:else}
-										<P size="sm" class="whitespace-pre-line mt-2"
-											>{$t('config.noOtherDefinitions')}</P
-										>
+										<P size="sm" class="whitespace-pre-line mt-2">
+											{$t('config.noOtherDefinitions')}
+										</P>
 									{/if}
 								</Tooltip>
 							{:else}
@@ -234,8 +235,9 @@
 										<DefinitionLine origin={other[0]} value={other[0].setting} />
 									</div>
 									{#if otherDefinitions?.length > 0}
-										<P size="sm" class="whitespace-pre-line mt-4">{$t('config.otherDefinitions')}</P
-										>
+										<P size="sm" class="whitespace-pre-line mt-4">
+											{$t('config.otherDefinitions')}
+										</P>
 										<div class="grid grid-cols-2 gap-x-4">
 											{#each otherDefinitions as otherDefinition}
 												<DefinitionLine origin={otherDefinition} value={otherDefinition.setting} />

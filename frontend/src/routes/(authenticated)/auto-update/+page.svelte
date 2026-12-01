@@ -384,9 +384,9 @@
 		</button>
 		<div class="flex items-center gap-3">
 			{#if dirty}
-				<span class="text-sm" style="color: var(--ds-text-mute)"
-					>{$t('auto-update.unsaved-changes')}</span
-				>
+				<span class="text-sm" style="color: var(--ds-text-mute)">
+					{$t('auto-update.unsaved-changes')}
+				</span>
 			{/if}
 			<button
 				class="ds-btn ds-btn-primary disabled:cursor-not-allowed disabled:opacity-50"
