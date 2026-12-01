@@ -1,15 +1,17 @@
 import asyncio
 import base64
 import concurrent.futures
+import json
 import logging
 import multiprocessing
 import os
+import subprocess
 import sys
 import threading
 import traceback
 import uuid
 from concurrent.futures import Future, ProcessPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from multiprocessing.connection import Connection, Pipe
 from typing import TYPE_CHECKING, assert_never
 
@@ -28,6 +30,58 @@ if TYPE_CHECKING:
     from thymis_controller.task.controller import TaskController
 
 logger = logging.getLogger(__name__)
+
+
+# A task that runs longer than this is stuck: either its command keeps
+# producing output (so the worker's idle timeout never fires) or it is blocked
+# in a step that never returns. Its worker is still alive, so `finish_task`
+# cannot notice, and the row would stay "running" until the next controller
+# restart. Measured worst case: a deploy copies a whole system closure to a
+# Raspberry Pi over the relay in ~30 minutes.
+TASK_MAX_RUNTIME = {
+    "auto_update_task": timedelta(hours=1),
+    "deploy_device_task": timedelta(hours=2),
+    "deploy_devices_task": timedelta(hours=3),
+    "build_project_task": timedelta(hours=3),
+    "build_device_image_task": timedelta(hours=3),
+    "run_nixos_vm_task": timedelta(hours=3),
+}
+TASK_MAX_RUNTIME_DEFAULT = timedelta(hours=6)
+STALE_TASK_SWEEP_INTERVAL = 300.0
+
+
+def copy_unit_from_args(args: list[str]) -> str | None:
+    """The `systemd-run` unit name of a closure copy, if `args` start one."""
+    for arg in args:
+        if isinstance(arg, str) and arg.startswith("--unit=thymis-nix-copy-closure-"):
+            return arg.split("=", 1)[1]
+    return None
+
+
+def stop_copy_unit(task: db_models.Task) -> None:
+    """Stop the copy a failed task left behind; best effort.
+
+    The copy runs in its own `systemd-run` unit, so killing the worker's
+    `systemd-run` process would leave it writing to the device.
+    """
+    for process in task.processes or []:
+        try:
+            args = json.loads(process.process_args or "[]")
+        except (TypeError, ValueError):
+            continue
+        unit = copy_unit_from_args(args)
+        if not unit:
+            continue
+        try:
+            subprocess.run(
+                ["systemctl", "stop", unit],
+                capture_output=True,
+                timeout=60,
+                check=False,
+            )
+            logger.info("Stopped %s left behind by task %s", unit, task.id)
+        except Exception as e:
+            logger.warning("Could not stop %s of task %s: %s", unit, task.id, e)
 
 
 class TaskWorkerPoolManager:
@@ -101,6 +155,32 @@ class TaskWorkerPoolManager:
                 "%d connected agents marked as disconnected",
                 len(connected_agents),
             )
+
+        self._stale_task_sweeper = asyncio.create_task(self._sweep_stale_tasks())
+
+    async def _sweep_stale_tasks(self) -> None:
+        while True:
+            await asyncio.sleep(STALE_TASK_SWEEP_INTERVAL)
+            try:
+                await asyncio.to_thread(self.fail_stale_tasks)
+            except Exception:
+                logger.exception("Sweeping stale tasks failed")
+
+    def fail_stale_tasks(self) -> int:
+        """Fail tasks that have been running far longer than any real run."""
+        with sqlalchemy.orm.Session(bind=self.db_engine) as db_session:
+            stale = crud_task.fail_stale_running_tasks(
+                db_session, TASK_MAX_RUNTIME, TASK_MAX_RUNTIME_DEFAULT
+            )
+            for task in stale:
+                logger.error(
+                    "Task %s (%s) exceeded its maximum runtime, failing it",
+                    task.id,
+                    task.task_type,
+                )
+                stop_copy_unit(task)
+                self.on_task_update.notify(task)
+            return len(stale)
 
     def stop(self):
         logger.info("Stopping TaskWorkerPoolManager")
