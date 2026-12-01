@@ -43,13 +43,11 @@ class ExternalStyleModule(modules.Module):
         # the derivation of the module: an external module imports the helpers
         # from the thymis input of the project (a module that ships a nix module
         # in its own repository imports them there instead)
-        f.write(
-            """
+        f.write("""
   systemd.services.external-style-message.description =
     (import ../../modules/module-settings.nix { inherit config lib; })
       .apply "external-style" "message" "fallback";
-"""
-        )
+""")
 
 
 def _module(settings):

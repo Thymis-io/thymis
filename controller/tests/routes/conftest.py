@@ -4,6 +4,7 @@ the Project fixture (which requires a real Engine, not a Session).
 The routes under test only read `Project.public_key`, so get_project is
 overridden with a stub carrying just that.
 """
+
 import types
 
 import pytest

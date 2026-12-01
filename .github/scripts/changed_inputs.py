@@ -3,6 +3,7 @@
 Usage: changed_inputs.py OLD NEW          -> changed input names, space separated
        changed_inputs.py OLD NEW --label  -> risk label for the PR
 """
+
 import json
 import re
 import sys

@@ -66,8 +66,7 @@ def get_max_concurrent_connections(
     range_from: datetime,
     range_to: datetime,
 ) -> list[models.AgentConnection]:
-    stmt = text(
-        """
+    stmt = text("""
         WITH base_timestamps AS (
             SELECT connected_at AS ts FROM agent_connections
             UNION
@@ -109,8 +108,7 @@ def get_max_concurrent_connections(
         FROM concurrent_sets
         WHERE ts = (SELECT ts FROM max_ts)
         ORDER BY deployment_info_id;
-        """
-    )
+        """)
 
     values = {
         "range_from": range_from,

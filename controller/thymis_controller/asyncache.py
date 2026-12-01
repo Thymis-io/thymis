@@ -4,6 +4,7 @@
 Helpers to use [cachetools](https://github.com/tkem/cachetools) with
 asyncio.
 """
+
 import asyncio
 import functools
 from contextlib import AbstractContextManager
@@ -23,8 +24,7 @@ class IdentityFunction(Protocol):  # pylint: disable=too-few-public-methods
     Type for a function returning the same type as the one it received.
     """
 
-    def __call__(self, __x: _T) -> _T:
-        ...
+    def __call__(self, __x: _T) -> _T: ...
 
 
 class NullContext:
@@ -51,7 +51,7 @@ def cached(
     cache: Optional[MutableMapping[_KT, Any]],
     # ignoring the mypy error to be consistent with the type used
     # in https://github.com/python/typeshed/tree/master/stubs/cachetools
-    key: Callable[..., _KT] = keys.hashkey,  # type:ignore
+    key: Callable[..., _KT] = keys.hashkey,  # type: ignore
     lock: Optional["AbstractContextManager[Any]"] = None,
 ) -> IdentityFunction:
     """
@@ -119,7 +119,7 @@ def cachedmethod(
     cache: Callable[[Any], Optional[MutableMapping[_KT, Any]]],
     # ignoring the mypy error to be consistent with the type used
     # in https://github.com/python/typeshed/tree/master/stubs/cachetools
-    key: Callable[..., _KT] = keys.hashkey,  # type:ignore
+    key: Callable[..., _KT] = keys.hashkey,  # type: ignore
     lock: Optional[Callable[[Any], "AbstractContextManager[Any]"]] = None,
 ) -> IdentityFunction:
     """Decorator to wrap a class or instance method with a memoizing

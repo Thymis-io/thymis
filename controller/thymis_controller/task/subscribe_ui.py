@@ -125,9 +125,9 @@ class TaskWebsocketSubscriber:
 
         for process in task.processes:
             if process.process_index not in self.process_counter:
-                self.process_counter[
-                    process.process_index
-                ] = SubscribedTaskProcessCounter()
+                self.process_counter[process.process_index] = (
+                    SubscribedTaskProcessCounter()
+                )
 
             counter = self.process_counter[process.process_index]
             if process.process_stdout:

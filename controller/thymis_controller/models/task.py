@@ -388,9 +388,9 @@ class ImageBuiltUpdate(BaseModel):
 
 
 class AgentShouldSwitchToNewConfigurationUpdate(BaseModel):
-    type: Literal[
+    type: Literal["agent_should_switch_to_new_configuration"] = (
         "agent_should_switch_to_new_configuration"
-    ] = "agent_should_switch_to_new_configuration"
+    )
     configuration_id: str
     path_to_configuration: str
     deployment_info_id: uuid.UUID
@@ -398,9 +398,9 @@ class AgentShouldSwitchToNewConfigurationUpdate(BaseModel):
 
 
 class AgentSwitchedToNewConfigurationUpdate(BaseModel):
-    type: Literal[
+    type: Literal["agent_switched_to_new_configuration"] = (
         "agent_switched_to_new_configuration"
-    ] = "agent_switched_to_new_configuration"
+    )
     success: bool
     reason: Optional[str]
 
@@ -412,9 +412,9 @@ class WorkerRequestsSecretsUpdate(BaseModel):
 
 
 class AgentShouldReceiveNewSecretsUpdate(BaseModel):
-    type: Literal[
+    type: Literal["agent_should_receive_new_secrets"] = (
         "agent_should_receive_new_secrets"
-    ] = "agent_should_receive_new_secrets"
+    )
     secrets: list[messages.SecretForDevice]
     target_deployment_info_id: uuid.UUID
     target_recipient_ssh_pubkey: str
@@ -436,9 +436,9 @@ class CancelTask(BaseModel):
 
 
 class AgentSwitchToNewConfigurationResult(BaseModel):
-    kind: Literal[
+    kind: Literal["agent_switch_to_new_configuration_result"] = (
         "agent_switch_to_new_configuration_result"
-    ] = "agent_switch_to_new_configuration_result"
+    )
     success: bool
     stdout: str
     stderr: str

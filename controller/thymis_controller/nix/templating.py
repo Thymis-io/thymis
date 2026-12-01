@@ -128,12 +128,12 @@ template_env = jinja2.Environment(
     variable_end_string='}}"',
 )
 
-template_env.globals[
-    "string_can_be_identifier_for_attrs_key"
-] = string_can_be_identifier_for_attrs_key
-template_env.globals[
-    "write_comma_separated_identifier_list"
-] = write_comma_separated_identifier_list
+template_env.globals["string_can_be_identifier_for_attrs_key"] = (
+    string_can_be_identifier_for_attrs_key
+)
+template_env.globals["write_comma_separated_identifier_list"] = (
+    write_comma_separated_identifier_list
+)
 template_env.globals["convert_python_value_to_nix"] = convert_python_value_to_nix
 
 

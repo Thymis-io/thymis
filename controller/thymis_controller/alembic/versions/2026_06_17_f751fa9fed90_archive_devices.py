@@ -21,16 +21,14 @@ def upgrade():
         batch_op.add_column(sa.Column("archived", sa.Boolean(), nullable=True))
 
     # Set archived to True for all devices that haven't been seen in the last 7 days, and False for the rest
-    op.execute(
-        """
+    op.execute("""
         UPDATE deployment_info
         SET archived = CASE
             WHEN last_seen IS NULL THEN 1
             WHEN last_seen < datetime('now', '-7 days') THEN 1
             ELSE 0
         END
-    """
-    )
+    """)
 
     with op.batch_alter_table("deployment_info", schema=None) as batch_op:
         batch_op.alter_column("archived", nullable=False)

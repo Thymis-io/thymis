@@ -131,16 +131,14 @@ def delete_expired_log_batch(
     session: Session, cutoff_date: datetime, limit: int
 ) -> int:
     result = session.execute(
-        sqlalchemy.text(
-            """
+        sqlalchemy.text("""
             DELETE FROM log_entries
             WHERE rowid IN (
                 SELECT rowid FROM log_entries
                 WHERE timestamp < :cutoff
                 LIMIT :limit
             );
-            """
-        ),
+            """),
         {"cutoff": cutoff_date, "limit": limit},
     )
     session.commit()

@@ -110,12 +110,16 @@ def test_switch_reboot_requirement(
     new = _make_system(
         tmp_path,
         "new",
-        "/nix/store/new-kernel/bzImage"
-        if kernel_changed
-        else "/nix/store/old-kernel/bzImage",
-        "/nix/store/new-initrd/initrd"
-        if initrd_changed
-        else "/nix/store/old-initrd/initrd",
+        (
+            "/nix/store/new-kernel/bzImage"
+            if kernel_changed
+            else "/nix/store/old-kernel/bzImage"
+        ),
+        (
+            "/nix/store/new-initrd/initrd"
+            if initrd_changed
+            else "/nix/store/old-initrd/initrd"
+        ),
     )
 
     reboot_required, reason = switch_reboot_requirement(

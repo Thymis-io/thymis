@@ -22,8 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 class HasLocalize(typing.Protocol):
-    def localize(self, locale: str) -> str:
-        ...
+    def localize(self, locale: str) -> str: ...
 
 
 type Localizable = str | HasLocalize

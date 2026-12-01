@@ -14,9 +14,9 @@ class AutoUpdateSchedule(BaseModel):
     frequency: Literal["daily", "weekly", "monthly", "monthly_weekday"] = "daily"
     time: str = "03:00"  # HH:MM, used for daily/weekly/monthly
     weekdays: Optional[List[int]] = [0, 1, 2, 3]  # 0=Mon … 6=Sun, for daily (multi)
-    weekday: Optional[
-        int
-    ] = None  # 0=Mon … 6=Sun, for weekly (single) and monthly_weekday
+    weekday: Optional[int] = (
+        None  # 0=Mon … 6=Sun, for weekly (single) and monthly_weekday
+    )
     day_of_month: Optional[int] = None  # 1–28, for monthly
     nth_weekday: Optional[int] = None  # 1–5 or -1 (last), for monthly_weekday
 
