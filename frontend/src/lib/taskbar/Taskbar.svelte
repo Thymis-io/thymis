@@ -8,7 +8,7 @@
 	import TaskbarActions from './TaskbarActions.svelte';
 	import TaskbarStatus from './TaskbarStatus.svelte';
 	import TaskbarMinimize from './TaskbarMinimize.svelte';
-	import TaskbarName from './TaskbarName.svelte';
+	import TaskNameLink from './TaskNameLink.svelte';
 	import TaskTreeIndent from './TaskTreeIndent.svelte';
 	import TaskTreeMore from './TaskTreeMore.svelte';
 	import RenderTimeAgo from '#lib/components/RenderTimeAgo.svelte';
@@ -78,7 +78,7 @@
 						{@const task = row.task}
 						<td class={tdClass}>
 							<TaskTreeIndent depth={row.depth}>
-								<TaskbarName {globalState} {task} />
+								<TaskNameLink {globalState} {task} />
 							</TaskTreeIndent>
 						</td>
 						<td class={tdClass}>

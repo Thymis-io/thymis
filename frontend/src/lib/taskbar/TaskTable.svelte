@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SvelteSet } from 'svelte/reactivity';
 	import DataTable from '#lib/components/layout/DataTable.svelte';
@@ -16,7 +15,7 @@
 		flattenTaskTree,
 		type TaskNode
 	} from '#lib/taskTree.js';
-	import TaskbarName from './TaskbarName.svelte';
+	import TaskNameLink from './TaskNameLink.svelte';
 	import TaskbarStatus from './TaskbarStatus.svelte';
 	import TaskTreeIndent from './TaskTreeIndent.svelte';
 	import TaskTreeMore from './TaskTreeMore.svelte';
@@ -69,13 +68,6 @@
 		}
 		return items;
 	};
-
-	// Make the task name navigate to its details page. The name can contain its
-	// own device/config links, so ignore clicks that land on an inner anchor.
-	const openTask = (event: MouseEvent, id: string) => {
-		if ((event.target as HTMLElement).closest('a')) return;
-		goto(`/tasks/${id}`);
-	};
 </script>
 
 <DataTable
@@ -104,17 +96,7 @@
 			{@const task = item.task}
 			<td>
 				<TaskTreeIndent depth={item.depth}>
-					<div
-						class="task-name w-fit"
-						role="link"
-						tabindex="0"
-						onclick={(e) => openTask(e, task.id)}
-						onkeydown={(e) => {
-							if (e.key === 'Enter') goto(`/tasks/${task.id}`);
-						}}
-					>
-						<TaskbarName {globalState} {task} />
-					</div>
+					<TaskNameLink {globalState} {task} />
 				</TaskTreeIndent>
 			</td>
 			<td><TaskbarStatus {task} showProgress={false} /></td>
@@ -135,12 +117,3 @@
 		{/if}
 	{/snippet}
 </DataTable>
-
-<style lang="postcss">
-	.task-name {
-		cursor: pointer;
-	}
-	.task-name:hover {
-		text-decoration: underline;
-	}
-</style>
