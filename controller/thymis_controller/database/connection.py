@@ -78,7 +78,11 @@ async def initialize_cleanup(db_engine: Engine):
         enable_auto_vacuum(session)
         await crud.logs.remove_expired_logs(session)
         _delete_expired_metrics(session)
-        compact_database(session)
+        # NOTE: deliberately no VACUUM here. On a multi-GB database `VACUUM`
+        # rewrites the whole file and holds the SQLite write lock (and, here, the
+        # event loop) for minutes, which takes the whole portal down. Run it out
+        # of process instead, on a stopped or quiet instance:
+        #     python -m thymis_controller.maintenance vacuum
     # Also do initial image cleanup
     await images.periodic_image_cleanup()
 
