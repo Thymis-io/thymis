@@ -376,6 +376,7 @@ def deploy_device_task(
                 cwd=tmpdir,
                 stderr_read_size=1,
                 process_index=1,
+                idle_timeout=NIX_COPY_IDLE_TIMEOUT,
             )
 
         if returncode != 0:
@@ -908,6 +909,12 @@ SUPPORTED_TASK_TYPES = {
     "auto_update_task": auto_update_task,
 }
 
+# A deploy copies the whole system closure to the device, and nix reports
+# progress while it does. If that stops for this long the copy is stuck (a relay
+# connection that stopped forwarding, a device that ran out of disk space), and
+# the task has to fail instead of keeping a worker busy forever.
+NIX_COPY_IDLE_TIMEOUT = 300.0
+
 
 def run_command(
     task: models_task.TaskSubmission,
@@ -919,6 +926,7 @@ def run_command(
     input: AnyStr = None,
     stderr_read_size: int = 1024,
     process_index: int = 0,
+    idle_timeout: float | None = None,
 ):
     if process_list.terminated:
         return -1
@@ -952,14 +960,22 @@ def run_command(
     buffer_lock = threading.Lock()
     stdout_buffer = bytearray()
     stderr_buffer = bytearray()
+    # When the command last produced output; `idle_timeout` watches this.
+    last_output = time.monotonic()
+
+    def mark_output():
+        nonlocal last_output
+        last_output = time.monotonic()
 
     stdout_thread = threading.Thread(
-        target=stream_to_buffer, args=(proc.stdout, stdout_buffer, buffer_lock)
+        target=stream_to_buffer,
+        args=(proc.stdout, stdout_buffer, buffer_lock),
+        kwargs={"on_data": mark_output},
     )
     stderr_thread = threading.Thread(
         target=stream_to_buffer,
         args=(proc.stderr, stderr_buffer, buffer_lock),
-        kwargs={"read_size": stderr_read_size},
+        kwargs={"read_size": stderr_read_size, "on_data": mark_output},
     )
 
     nix_parser = NixParser()
@@ -1015,7 +1031,26 @@ def run_command(
     if input:
         proc.stdin.write(input)
         proc.stdin.close()
-    proc.wait()
+
+    idle_expired = False
+    if idle_timeout is None:
+        proc.wait()
+    else:
+        # A command that stops producing output would otherwise block the task
+        # forever: the worker never finishes, so the task stays "running" and
+        # keeps its worker slot until the controller is restarted. A `nix copy`
+        # over a relay connection that stopped forwarding looks like that
+        # (observed: deploy tasks still "running" 8 days later, their processes
+        # long gone, and copies that sat at the same byte count for 30 minutes).
+        while proc.poll() is None:
+            if time.monotonic() - last_output > idle_timeout:
+                print(
+                    f"No output from '{' '.join(args)}' for {idle_timeout:.0f}s, killing it",
+                    flush=True,
+                )
+                idle_expired = True
+                break
+            time.sleep(0.5)
 
     # Kill the entire process group to ensure SSH and any child processes are cleaned up
     # This closes any lingering pipes that might be keeping stderr open
@@ -1038,6 +1073,10 @@ def run_command(
         if stdout_buffer or stderr_buffer:
             flush_buffers()
 
+    if idle_expired:
+        raise RuntimeError(
+            f"No output from the command for {idle_timeout:.0f}s, killed it"
+        )
     # if anything is still alive, don't fail - the data has been captured
     if proc.poll() is None:
         raise RuntimeError("Process did not stop properly")
@@ -1069,12 +1108,18 @@ def report_task_finished(task, conn, success=True, reason=None):
 
 
 def stream_to_buffer(
-    stream: IO[bytes], buffer: bytearray, lock: threading.Lock, read_size=1024
+    stream: IO[bytes],
+    buffer: bytearray,
+    lock: threading.Lock,
+    read_size=1024,
+    on_data=None,
 ):
     while True:
         data = stream.read(read_size)
         if not data:
             break
+        if on_data is not None:
+            on_data()
         with lock:
             buffer += data
     stream.close()
