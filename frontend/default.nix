@@ -9,7 +9,7 @@ buildNpmPackage {
   pname = "thymis-frontend";
   version = (builtins.fromJSON (builtins.readFile ./package.json)).version;
   src = ./.;
-  npmDepsHash = "sha256-EnDweA6XONpepjLCZZYmH31F7qCx7f4OcCQj3oVYAc8=";
+  npmDepsHash = "sha256-1o+SeFtlnRsiGCGGmTpZeTnOybCSmH+i/+jGe9QpsTI=";
   dontNpmInstall = true;
   NODE_OPTIONS = "--max-old-space-size=8192";
   installPhase = ''
