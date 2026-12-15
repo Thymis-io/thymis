@@ -83,9 +83,13 @@ async def initialize_cleanup(db_engine: Engine):
         enable_auto_vacuum(session)
         await crud.logs.remove_expired_logs(session)
         _delete_expired_metrics(session)
-    # VACUUM takes seconds on larger databases; keep it off the event loop so it
-    # doesn't stall startup (e.g. the frontend launch) and request handling
-    await asyncio.to_thread(compact_database, db_engine)
+    # NOTE: deliberately no VACUUM here. On a multi-GB database `VACUUM` rewrites
+    # the whole file and holds the SQLite write lock for minutes; every other user
+    # of the connection pool (API requests, the log ingest) then queues behind it,
+    # which took the whole portal down for the duration. `initialize_cleanup` also
+    # runs from `periodic_cleanup_loop`, so this used to happen on every cleanup
+    # interval. Run it out of process instead, on a stopped or quiet instance:
+    #     python -m thymis_controller.maintenance vacuum
     # Also do initial image cleanup
     await images.periodic_image_cleanup()
 
