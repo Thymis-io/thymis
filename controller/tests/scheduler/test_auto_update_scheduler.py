@@ -1,8 +1,14 @@
 """Tests for auto_update_scheduler.next_fire_time and parse_schedule."""
 
+import asyncio
 import calendar
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
+
+from thymis_controller import auto_update_scheduler
 from thymis_controller.auto_update_scheduler import (
     DEFAULT_SCHEDULE,
     next_fire_time,
@@ -310,3 +316,102 @@ class TestMonthlyWeekday:
         result = next_fire_time(schedule, after)
         first_monday_jan = self._first_weekday_of_month(2025, 1, 0)
         assert result == utc(2025, 1, first_monday_jan, 3, 0, 0)
+
+
+class TestSchedulerLoop:
+    def test_early_fire_does_not_submit_same_slot_twice(self, monkeypatch):
+        class FakeDateTime(datetime):
+            current: datetime
+
+            @classmethod
+            def now(cls, tz=None):
+                if tz is None:
+                    return cls.current.replace(tzinfo=None)
+                return cls.current
+
+        class FakeSession:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        settings = SimpleNamespace(
+            auto_update_enabled=True,
+            auto_update_schedule=(
+                '{"frequency": "daily", "time": "03:00", '
+                '"weekdays": [0, 1, 2, 3, 4, 5, 6]}'
+            ),
+            auto_update_reboot_policy="never",
+        )
+        submissions = []
+        sleep_calls = []
+
+        class FakeTaskController:
+            def submit(self, submission, **kwargs):
+                submissions.append((submission, kwargs))
+                FakeDateTime.current += timedelta(milliseconds=50)
+
+        async def fake_sleep(delay):
+            sleep_calls.append(delay)
+            if len(sleep_calls) == 2:
+                raise asyncio.CancelledError
+
+        # Firing starts up to 1 s early: 0.7 s before the 03:00 slot.  The
+        # submission finishes 0.65 s before the slot, so a scheduler that
+        # computes the next fire from `now` alone selects the same slot again.
+        FakeDateTime.current = utc(2026, 12, 16, 2, 59, 59) + timedelta(
+            milliseconds=300
+        )
+        project = SimpleNamespace(
+            update_known_hosts=lambda db_session: None,
+            nix_access_tokens=lambda: [],
+            path="/tmp/project",
+            known_hosts_path="/tmp/known_hosts",
+            public_key="key",
+        )
+        task_controller = FakeTaskController()
+
+        monkeypatch.setattr(auto_update_scheduler, "datetime", FakeDateTime)
+        monkeypatch.setattr(
+            auto_update_scheduler,
+            "asyncio",
+            SimpleNamespace(sleep=fake_sleep, CancelledError=asyncio.CancelledError),
+        )
+        monkeypatch.setattr(
+            auto_update_scheduler,
+            "sqlalchemy",
+            SimpleNamespace(orm=SimpleNamespace(Session=FakeSession)),
+        )
+        monkeypatch.setattr(
+            auto_update_scheduler,
+            "crud",
+            SimpleNamespace(
+                controller_settings=SimpleNamespace(get=lambda db_session: settings)
+            ),
+        )
+        monkeypatch.setattr(
+            auto_update_scheduler,
+            "models",
+            SimpleNamespace(AutoUpdateTaskSubmission=lambda **kwargs: kwargs),
+        )
+        monkeypatch.setattr(
+            auto_update_scheduler,
+            "global_settings",
+            SimpleNamespace(PROJECT_PATH=Path("/tmp")),
+        )
+        monkeypatch.setattr(
+            auto_update_scheduler, "_collect_devices", lambda *args: []
+        )
+
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(
+                auto_update_scheduler.auto_update_scheduler_loop(
+                    object(), project, task_controller, object()
+                )
+            )
+
+        assert len(submissions) == 1
