@@ -49,7 +49,7 @@
 		"hast-util-from-html-isomorphic": "^2.0.0",
 		"mdsvex": "^1.0.0",
 		"mdsvex-relative-images": "^2.0.0",
-		"mermaid": "^12.0.0",
+		"mermaid": "^13.0.0",
 		"playwright": "1.66.0",
 		"prettier": "^3.9.10",
 		"prettier-plugin-svelte": "^4.1.1",
