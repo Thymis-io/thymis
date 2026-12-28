@@ -275,6 +275,7 @@ async def auto_update_scheduler_loop(
 
             # Time to fire
             logger.info("Firing scheduled auto-update (schedule=%r)", schedule_raw)
+            fired_slot = next_fire
             next_fire = None
             last_schedule_raw = None
 
@@ -303,9 +304,11 @@ async def auto_update_scheduler_loop(
             except Exception as e:
                 logger.error("Failed to submit scheduled auto-update task: %s", e)
 
-            # Compute next fire time after submission
+            # Compute next fire time after submission.  Submission can finish
+            # before fired_slot because firing starts up to 1 s early; use the
+            # fired slot as the lower bound so it cannot be selected again.
             now = datetime.now(timezone.utc)
-            next_fire = next_fire_time(schedule, now)
+            next_fire = next_fire_time(schedule, max(now, fired_slot))
             last_schedule_raw = schedule_raw
             logger.info("Next scheduled auto-update at %s", next_fire.isoformat())
 
