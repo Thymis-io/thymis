@@ -35,6 +35,12 @@
       "matchPackageNames": ["/@playwright\/test/", "/flowbite/", "cookie"],
       "matchManagers": ["npm"],
       "enabled": false
+    },
+    {
+      "description": "Keep the CI Python (actions/setup-python) on the version the flake uses (pkgs.python313). On Python 3.14+ pyflakes reports used imports in annotations as unused (deferred annotations), so autoflake in pre-commit would delete them",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["python"],
+      "enabled": false
     }
   ]
 }
