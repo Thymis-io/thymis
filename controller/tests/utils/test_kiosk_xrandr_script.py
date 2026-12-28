@@ -317,6 +317,14 @@ def _lock_holders(lock: pathlib.Path) -> set[int]:
     return holders
 
 
+def _cmdline(pid: int) -> str:
+    try:
+        raw = pathlib.Path(f"/proc/{pid}/cmdline").read_bytes()
+    except (FileNotFoundError, ProcessLookupError):
+        return ""
+    return raw.replace(b"\0", b" ").decode(errors="replace")
+
+
 def test_stale_watchdog_of_a_previous_session_is_taken_over(tmp_path):
     """A watchdog (or its orphaned xev child) from a previous X session keeps
     the lock fd. The next session must take the lock over instead of silently
@@ -365,19 +373,13 @@ def test_xev_child_does_not_inherit_the_lock_fd(tmp_path):
         time.sleep(6)
         holders = _lock_holders(lock)
         assert proc.pid in holders
+        # tmp_path contains the test name, so a bare "xev" matches every child.
         leaked = {
             pid
-            for pid in holders
-            if pid != proc.pid
-            and (
-                "xev"
-                in pathlib.Path(f"/proc/{pid}/cmdline")
-                .read_bytes()
-                .decode(errors="replace")
-                or "RRScreenChangeNotify"
-                in pathlib.Path(f"/proc/{pid}/cmdline")
-                .read_bytes()
-                .decode(errors="replace")
+            for pid in holders - {proc.pid}
+            if any(
+                pattern in _cmdline(pid)
+                for pattern in ("xev -root", "RRScreenChangeNotify")
             )
         }
         assert not leaked, f"lock fd leaked to xev children {leaked}"
