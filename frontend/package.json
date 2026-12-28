@@ -61,7 +61,7 @@
 		"svelte-resizable-columns": "^1.0.14",
 		"sveltekit-search-params": "^4.0.1",
 		"tailwindcss": "^4.2.2",
-		"typescript": "^6.0.3",
+		"typescript": "^7.0.0",
 		"typescript-eslint": "^8.61.1",
 		"vite": "^8.0.16",
 		"vitest": "^4.1.8",
