@@ -73,6 +73,7 @@ jobs:
           aws_access_key_id: ${{ secrets.NIX_CACHE_AWS_ACCESS_KEY_ID }}
           aws_secret_access_key: ${{ secrets.NIX_CACHE_AWS_SECRET_ACCESS_KEY }}
           signing_key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+          copy_timeout: 10m
 
   test-agent:
     runs-on: [self-hosted, Linux, X64]
@@ -99,6 +100,7 @@ jobs:
           aws_access_key_id: ${{ secrets.NIX_CACHE_AWS_ACCESS_KEY_ID }}
           aws_secret_access_key: ${{ secrets.NIX_CACHE_AWS_SECRET_ACCESS_KEY }}
           signing_key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+          copy_timeout: 10m
 
   test-frontend-integration:
     runs-on: ubuntu-24.04-arm
@@ -130,6 +132,7 @@ jobs:
           aws_access_key_id: ${{ secrets.NIX_CACHE_AWS_ACCESS_KEY_ID }}
           aws_secret_access_key: ${{ secrets.NIX_CACHE_AWS_SECRET_ACCESS_KEY }}
           signing_key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+          copy_timeout: 10m
       - uses: actions/upload-artifact@v7
         id: artifact-upload
         if: always()
@@ -224,6 +227,7 @@ jobs:
           aws_access_key_id: ${{ secrets.NIX_CACHE_AWS_ACCESS_KEY_ID }}
           aws_secret_access_key: ${{ secrets.NIX_CACHE_AWS_SECRET_ACCESS_KEY }}
           signing_key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+          copy_timeout: 10m
       - uses: actions/upload-artifact@v7
         id: artifact-upload
         if: always()
@@ -278,6 +282,7 @@ jobs:
           aws_access_key_id: ${{ secrets.NIX_CACHE_AWS_ACCESS_KEY_ID }}
           aws_secret_access_key: ${{ secrets.NIX_CACHE_AWS_SECRET_ACCESS_KEY }}
           signing_key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+          copy_timeout: 10m
       - uses: actions/upload-artifact@v7
         id: artifact-upload
         if: always()
@@ -332,6 +337,7 @@ jobs:
           aws_access_key_id: ${{ secrets.NIX_CACHE_AWS_ACCESS_KEY_ID }}
           aws_secret_access_key: ${{ secrets.NIX_CACHE_AWS_SECRET_ACCESS_KEY }}
           signing_key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
+          copy_timeout: 10m
       - uses: actions/upload-artifact@v7
         id: artifact-upload
         if: always()
