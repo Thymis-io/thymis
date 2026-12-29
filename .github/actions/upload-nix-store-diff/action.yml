@@ -14,6 +14,10 @@ inputs:
     description: "If 'true', exclude the ./result store path from the upload. Useful for large build outputs like SD images."
     required: false
     default: "false"
+  copy_timeout:
+    description: "Limit for each `nix copy` process, in `timeout` syntax (e.g. '10m'). '0' means no limit."
+    required: false
+    default: "0"
 runs:
   using: "composite"
   steps:
@@ -22,6 +26,7 @@ runs:
       env:
         AWS_ACCESS_KEY_ID: ${{ inputs.aws_access_key_id }}
         AWS_SECRET_ACCESS_KEY: ${{ inputs.aws_secret_access_key }}
+        COPY_TIMEOUT: ${{ inputs.copy_timeout }}
       run: |
         WORK=$(mktemp -d)
         trap 'rm -rf "$WORK"' EXIT
@@ -89,11 +94,12 @@ runs:
             for (p in missing) print level[p], p
           }' "$WORK/missing" - | sort -n > "$WORK/levels"
 
-        # Cache upload is best-effort: transient S3 errors must not fail the job.
+        # Cache upload is best-effort: transient S3 errors and slow uploads must not fail the job.
         for lvl in $(cut -d' ' -f1 "$WORK/levels" | uniq); do
           awk -v l="$lvl" '$1 == l { print $2 }' "$WORK/levels" > "$WORK/level"
           count=$(wc -l < "$WORK/level")
           echo "Uploading level $lvl: $count paths"
-          xargs -a "$WORK/level" -P 16 -n $(( (count + 15) / 16 )) nix copy --to "$CACHE" --no-recursive \
+          xargs -a "$WORK/level" -P 16 -n $(( (count + 15) / 16 )) \
+            timeout -k 30 "$COPY_TIMEOUT" nix copy --to "$CACHE" --no-recursive \
             || echo "Warning: nix copy failed for some paths of level $lvl; they (and paths referencing them) may not be cached. Non-fatal."
         done
